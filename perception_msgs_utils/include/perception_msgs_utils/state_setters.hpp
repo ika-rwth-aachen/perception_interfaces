@@ -662,7 +662,6 @@ namespace object_access {
     setReverseLight(obj.state, val);
   }
 
-
 } // namespace object_access
 
 } // namespace perception_msgs

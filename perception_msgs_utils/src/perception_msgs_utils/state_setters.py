@@ -28,7 +28,7 @@ T = TypeVar('T', bound=Union[Object, ObjectState, EgoData])
 
 def set_x(obj: T, val: float, reset_covariance: bool = True) -> None:
     """Set the x-position for a given object or object state.
-
+    
     Args:
         obj: Object or ObjectState instance
         val: Value to set

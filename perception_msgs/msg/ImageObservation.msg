@@ -1,5 +1,5 @@
-# Payload layout and acquisition header only; geometry lives in BOX2D.
-# Either payload may be empty. mask is mono8 (0 background, 255 object).
-# Both cover BOX2D's ROI; their dimensions may differ due to resizing.
+# Image payloads of an object with a BOX2D state; the geometry is part of the state.
+# Both payloads cover the ROI of the state and may be resized independently. Either payload may be empty.
+# The mask is mono8 (0 background, 255 object).
 sensor_msgs/Image crop
 sensor_msgs/Image mask

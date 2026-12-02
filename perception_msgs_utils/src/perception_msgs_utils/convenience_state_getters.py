@@ -542,4 +542,4 @@ def has_valid_position(obj: T) -> bool:
     """
     state = obj if isinstance(obj, ObjectState) else obj.state
     return (has_x(state.model_id) and has_y(state.model_id) and has_z(state.model_id)
-            and all(is_component_valid(state, index(state.model_id)) for index in (index_x, index_y, index_z)))
+            and all(is_component_valid(state, index_of(state.model_id)) for index_of in (index_x, index_y, index_z)))

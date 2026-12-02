@@ -11,7 +11,6 @@ find_package(ament_cmake REQUIRED)
 # further dependencies manually.
 # find_package(<dependency> REQUIRED)
 find_package(geometry_msgs REQUIRED)
-find_package(Qt5 REQUIRED COMPONENTS Widgets)
 find_package(image_transport REQUIRED)
 find_package(perception_msgs REQUIRED)
 find_package(perception_msgs_rendering REQUIRED)
@@ -28,6 +27,7 @@ find_package(std_msgs REQUIRED)
 find_package(tf2 REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
 find_package(tf2_ros REQUIRED)
+find_package(Qt5 REQUIRED COMPONENTS Widgets)
 
 set(display_headers_to_moc
   include/perception_msgs/displays/object_list/object_list_display.hpp

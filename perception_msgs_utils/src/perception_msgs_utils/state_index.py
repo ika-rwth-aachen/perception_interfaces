@@ -111,7 +111,6 @@ _HEXAMOTION_DISCRETE_INDICES = {
     'reverse_light': HEXAMOTION.REVERSE_LIGHT
 }
 
-
 # Model capabilities (which states are supported by each model)
 _MODEL_CAPABILITIES: Dict[int, Set[str]] = {
     EGO_MODEL_ID: set(_EGO_INDICES.keys()),
@@ -130,14 +129,14 @@ _DISCRETE_MODEL_CAPABILITIES: Dict[int, Set[str]] = {
 
 def _get_index(model_id: int, entry: str) -> int:
     """Get the vector index for a state entry in a given model.
-
+    
     Args:
         model_id: Model identifier
         entry: Name of the state entry
-
+        
     Returns:
         int: Index into the state vector
-
+        
     Raises:
         UnknownStateEntryError: If the entry is not supported by the model
     """
@@ -151,22 +150,22 @@ def _get_index(model_id: int, entry: str) -> int:
         indices = _HEXAMOTION_INDICES
     else:
         raise UnknownStateEntryError(f"Unknown model ID: {model_id}")
-
+        
     if entry not in indices:
         raise UnknownStateEntryError(f"Model with ID {model_id} does not support entry: {entry}")
-
+        
     return indices[entry]
 
 def _get_discrete_index(model_id: int, entry: str) -> int:
     """Get the vector index for a discrete state entry in a given model.
-
+    
     Args:
         model_id: Model identifier
         entry: Name of the state entry
-
+        
     Returns:
         int: Index into the state vector
-
+        
     Raises:
         UnknownStateEntryError: If the entry is not supported by the model
     """
@@ -180,10 +179,10 @@ def _get_discrete_index(model_id: int, entry: str) -> int:
         indices = _HEXAMOTION_DISCRETE_INDICES
     else:
         raise UnknownStateEntryError(f"Unknown model ID: {model_id}")
-
+        
     if entry not in indices:
         raise UnknownStateEntryError(f"Model with ID {model_id} does not support entry: {entry}")
-
+        
     return indices[entry]
 
 def index_x(model_id: int) -> int:
@@ -281,7 +280,6 @@ def index_brake_light(model_id: int) -> int:
 def index_reverse_light(model_id: int) -> int:
     """Get the vector-index that stores the reverse light."""
     return _get_discrete_index(model_id, 'reverse_light')
-
 
 def has_x(model_id: int) -> bool:
     """Check if the model supports x-position."""

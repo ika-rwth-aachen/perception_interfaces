@@ -92,7 +92,7 @@ QImage convertBgra(const sensor_msgs::msg::Image& image) {
   return out;
 }
 
-/** @brief Maps source-image pixel coordinates (pixel edges, Qt convention) onto the canvas target. */
+/** @brief Maps source-image pixel coordinates onto the canvas target. */
 QTransform sourceToTarget(const ImageObservationView& image, const QRectF& target) {
   QTransform transform;
   transform.translate(target.x(), target.y());
@@ -109,8 +109,7 @@ QRectF roiRect(const ImageObservationView& image) {
 
 QPolygonF boxPolygon(const ImageObservationView& image) {
   const auto& box = image.bounding_box;
-  // message uses pixel centers; Qt geometry uses pixel edges
-  const double cx = box.center.position.x + 0.5, cy = box.center.position.y + 0.5;
+  const double cx = box.center.position.x, cy = box.center.position.y;
   const double hx = 0.5 * box.size_x, hy = 0.5 * box.size_y;
   const double c = std::cos(box.center.theta), s = std::sin(box.center.theta);
   QPolygonF polygon;
@@ -214,7 +213,8 @@ QImage toQImage(const sensor_msgs::msg::Image& image, std::string* error) {
     return QImage();
   };
   if (image.width == 0 || image.height == 0 || image.data.empty()) return fail("empty image");
-  if (static_cast<size_t>(image.step) * image.height > image.data.size()) return fail("image buffer smaller than step * height");
+  if (static_cast<size_t>(image.step) * image.height > image.data.size())
+    return fail("image buffer smaller than step * height");
 
   const std::string& enc = image.encoding;
   const auto require_step = [&](uint32_t bytes_per_pixel) { return image.step >= image.width * bytes_per_pixel; };
@@ -231,7 +231,8 @@ QImage toQImage(const sensor_msgs::msg::Image& image, std::string* error) {
 }
 
 void paintImageObservation(QPainter& painter, const QRectF& target,
-                        const std::vector<ImageObservationAnnotation>& annotations, const ImageObservationStyle& style) {
+                           const std::vector<ImageObservationAnnotation>& annotations,
+                           const ImageObservationStyle& style) {
   painter.save();
   painter.setClipRect(target);
   painter.setRenderHint(QPainter::Antialiasing, true);
@@ -240,8 +241,12 @@ void paintImageObservation(QPainter& painter, const QRectF& target,
   // layer by layer so that labels are never covered by another object's mask or box
   const auto valid = [](const ImageObservationAnnotation& a) {
     if (!a.observation) return false;
-    try { object_access::imageView(*a.observation); return true; }
-    catch (const std::exception&) { return false; }
+    try {
+      object_access::imageView(*a.observation);
+      return true;
+    } catch (const std::exception&) {
+      return false;
+    }
   };
   if (style.draw_crop) {
     for (const auto& a : annotations) {
@@ -321,8 +326,7 @@ QColor defaultClassificationColor(uint8_t type) {
     case ObjectClassification::MOTORCYCLE: return QColor(255, 255, 25);
     case ObjectClassification::CAR:
     case ObjectClassification::UTILITY:
-    case ObjectClassification::BUS:
-      return QColor(25, 25, 255);
+    case ObjectClassification::BUS: return QColor(25, 25, 255);
     case ObjectClassification::ANIMAL: return QColor(0, 128, 128);
     case ObjectClassification::UNCLASSIFIED:
     case ObjectClassification::UNKNOWN: return QColor(128, 128, 128);

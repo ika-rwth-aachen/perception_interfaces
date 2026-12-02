@@ -14,8 +14,8 @@
   <license>MIT</license>
 
   <depend>geometry_msgs</depend>
-  <depend>std_msgs</depend>
   <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
   <depend>tf2_geometry_msgs</depend>
 
   <buildtool_depend>ament_cmake</buildtool_depend>

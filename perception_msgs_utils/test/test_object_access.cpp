@@ -445,7 +445,6 @@ TEST(perception_msgs, test_set_get_HEXAMOTION)
   EXPECT_EQ(HEXAMOTION::LIGHT_ON, getReverseLight(obj));
 }
 
-
 TEST(perception_msgs, test_convenience_set_get)
 {
   Object obj;
@@ -833,4 +832,11 @@ TEST(perception_msgs_utils, component_validity) {
     EXPECT_TRUE(hasValidPosition(state));
     EXPECT_THROW(isComponentValid(state, n), std::out_of_range);
   }
+}
+
+
+int main(int argc, char * argv[])
+{
+  testing::InitGoogleTest(&argc, argv);
+  return RUN_ALL_TESTS();
 }

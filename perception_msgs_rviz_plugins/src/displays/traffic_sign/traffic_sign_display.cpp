@@ -16,6 +16,16 @@
 namespace perception_msgs {
 namespace displays {
 
+namespace {
+
+bool isRenderableTrafficSign(const perception_msgs::msg::Object& object) {
+  return object.state.model_id == perception_msgs::msg::HEXAMOTION::MODEL_ID &&
+         perception_msgs::object_access::isTrafficSignClass(perception_msgs::object_access::bestClass(object.state)) &&
+         perception_msgs::object_access::hasValidPosition(object);
+}
+
+}  // namespace
+
 TrafficSignDisplay::TrafficSignDisplay() {
   enable_type_property_ = new rviz_common::properties::BoolProperty(
       "Type", false, "Show traffic sign type", this);
@@ -62,14 +72,12 @@ void TrafficSignDisplay::onDisable() {
 
 bool TrafficSignDisplay::validateFloats(perception_msgs::msg::ObjectList::ConstSharedPtr msg) {
   bool valid = true;
-  for (int i = 0; i < int(msg->objects.size()); i++) {
-    if (msg->objects[i].state.model_id != perception_msgs::msg::HEXAMOTION::MODEL_ID ||
-        !perception_msgs::object_access::isTrafficSignClass(perception_msgs::object_access::bestClass(msg->objects[i].state)) ||
-        !perception_msgs::object_access::hasValidPosition(msg->objects[i])) continue;
-    valid = valid && rviz_common::validateFloats(perception_msgs::object_access::getX(msg->objects[i]));
-    valid = valid && rviz_common::validateFloats(perception_msgs::object_access::getY(msg->objects[i]));
-    valid = valid && rviz_common::validateFloats(perception_msgs::object_access::getZ(msg->objects[i]));
-    valid = valid && rviz_common::validateFloats(msg->objects[i].state.reference_point.translation_to_geometric_center);
+  for (const auto& object : msg->objects) {
+    if (!isRenderableTrafficSign(object)) continue;
+    valid = valid && rviz_common::validateFloats(perception_msgs::object_access::getX(object));
+    valid = valid && rviz_common::validateFloats(perception_msgs::object_access::getY(object));
+    valid = valid && rviz_common::validateFloats(perception_msgs::object_access::getZ(object));
+    valid = valid && rviz_common::validateFloats(object.state.reference_point.translation_to_geometric_center);
   }
   return valid;
 }
@@ -112,21 +120,12 @@ void TrafficSignDisplay::processMessage(perception_msgs::msg::ObjectList::ConstS
 
   viz_object_states_.clear();
 
-  if (msg->objects.size()) {
-    for (int i = 0; i < int(msg->objects.size()); i++) {
-      if (msg->objects[i].state.model_id != perception_msgs::msg::HEXAMOTION::MODEL_ID ||
-          !perception_msgs::object_access::isTrafficSignClass(perception_msgs::object_access::bestClass(msg->objects[i].state)) ||
-        !perception_msgs::object_access::hasValidPosition(msg->objects[i])) continue;
-      // render object state
-      std::unique_ptr<perception_msgs::rendering::TrafficSign> state_ptr =
-          std::make_unique<perception_msgs::rendering::TrafficSign>(scene_manager_, scene_node_);
-
-      state_ptr->setVisualizeType(enable_type_property_->getBool());
-
-      // render
-      state_ptr->setObjectState(msg->objects[i].state);
-      viz_object_states_.push_back(std::move(state_ptr));
-    }
+  for (const auto& object : msg->objects) {
+    if (!isRenderableTrafficSign(object)) continue;
+    auto state_ptr = std::make_unique<perception_msgs::rendering::TrafficSign>(scene_manager_, scene_node_);
+    state_ptr->setVisualizeType(enable_type_property_->getBool());
+    state_ptr->setObjectState(object.state);
+    viz_object_states_.push_back(std::move(state_ptr));
   }
 
   // reset scene after timeout, if enabled

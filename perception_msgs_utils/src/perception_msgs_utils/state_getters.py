@@ -27,10 +27,10 @@ T = TypeVar('T', bound=Union[Object, ObjectState, EgoData])
 
 def get_x(obj: T) -> float:
     """Get the x-position for a given object or object state.
-
+    
     Args:
         obj: Object or ObjectState instance
-
+        
     Returns:
         float: x-position value
     """

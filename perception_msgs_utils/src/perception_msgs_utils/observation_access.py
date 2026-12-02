@@ -1,14 +1,24 @@
 # Copyright Institute for Automotive Engineering (ika), RWTH Aachen University
 # SPDX-License-Identifier: MIT
-"""Validate dimensionality, source geometry and raw observation layout."""
+
+"""
+Object observation validation.
+
+This module validates dimensions, source geometry and payload layout of object observations.
+"""
 
 import math
+import re
 
-from perception_msgs.msg import BOX2D
+from perception_msgs.msg import BOX2D, ObjectClassification
+from .constants import EGO_MODEL_ID, EGORWS_MODEL_ID, ISCACTR_MODEL_ID, HEXAMOTION_MODEL_ID
 from .utils import get_continuous_state_size, get_discrete_state_size
+
+METRIC_MODEL_IDS = (EGO_MODEL_ID, EGORWS_MODEL_ID, ISCACTR_MODEL_ID, HEXAMOTION_MODEL_ID)
 
 
 def sanity_check_box2d(state):
+    """Check a BOX2D state for consistent dimensions, acquisition header, box, source image and ROI."""
     if (
         state.model_id != BOX2D.MODEL_ID
         or len(state.continuous_state) != 5
@@ -35,6 +45,7 @@ def sanity_check_box2d(state):
 
 
 def _check_pixels(pixels, state, mask):
+    """Check an image payload against its BOX2D state; an absent payload has zero dimensions and stride."""
     if not pixels.data:
         if pixels.width or pixels.height or pixels.step:
             raise ValueError("Absent image must have zero dimensions and stride")
@@ -49,8 +60,6 @@ def _check_pixels(pixels, state, mask):
         or pixels.is_bigendian not in (0, 1)
     ):
         raise ValueError("Invalid image storage or acquisition header")
-    import re
-
     sizes = {
         "mono8": 1,
         "mono16": 2,
@@ -82,6 +91,15 @@ def _check_pixels(pixels, state, mask):
 
 
 def sanity_check_object_observation(entry):
+    """
+    Check an object with observation for valid probabilities, geometry and payload layout.
+
+    Exactly one observation is required. An image observation requires a BOX2D state, a point-cloud observation a
+    metric state model. The state and the observation payloads share the same acquisition header.
+
+    Raises:
+        ValueError: If the entry is invalid.
+    """
     observation, state = entry.observation, entry.object.state
     if not math.isfinite(entry.object.existence_probability) or not 0 <= entry.object.existence_probability <= 1:
         raise ValueError("Invalid detector existence probability")
@@ -95,7 +113,7 @@ def sanity_check_object_observation(entry):
         _check_pixels(observation.image[0].mask, state, True)
         return
     if (
-        state.model_id not in (1, 2, 16, 17)
+        state.model_id not in METRIC_MODEL_IDS
         or len(state.continuous_state) != get_continuous_state_size(state.model_id)
         or len(state.discrete_state) != get_discrete_state_size(state.model_id)
         or len(state.sensor_id) != 1
@@ -114,7 +132,7 @@ def sanity_check_object_observation(entry):
         or (points.width and (not points.point_step or not points.height or not points.fields))
     ):
         raise ValueError("Invalid cloud layout or acquisition header")
-    sizes = (0, 1, 1, 2, 2, 4, 4, 4, 8)
+    sizes = (0, 1, 1, 2, 2, 4, 4, 4, 8)  # size in bytes of each sensor_msgs/PointField datatype
     for field in points.fields:
         if (
             not 0 < field.datatype < len(sizes)
@@ -126,4 +144,7 @@ def sanity_check_object_observation(entry):
 
 
 def best_class(state):
-    return max(state.classifications, key=lambda c: c.probability).type if state.classifications else 0
+    """Get the classification type with the highest probability, UNCLASSIFIED if there is no classification."""
+    if not state.classifications:
+        return ObjectClassification.UNCLASSIFIED
+    return max(state.classifications, key=lambda c: c.probability).type

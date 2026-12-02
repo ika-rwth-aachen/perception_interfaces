@@ -83,16 +83,16 @@ class ImageObservationDisplayTest : public ::testing::Test {
     return display_->selectObservations(frame).annotations;
   }
 
-  void selectSensor(const std::string& sensor) { display_->sensor_id_property_->setValue(QString::fromStdString(sensor)); }
-  QString label(const msg::ObjectWithObservation& object) const {
-    return display_->formatLabel(object.object, object);
+  void selectSensor(const std::string& sensor) {
+    display_->sensor_id_property_->setValue(QString::fromStdString(sensor));
   }
-  QColor color(const msg::ObjectWithObservation& object) const {
-    return display_->annotationColor(object.object, object);
-  }
+  QString label(const msg::ObjectWithObservation& object) const { return display_->formatLabel(object); }
+  QColor color(const msg::ObjectWithObservation& object) const { return display_->annotationColor(object); }
 
   rclcpp::QoS qos() const { return display_->qos_profile; }
-  QString reliability() const { return display_->topic_property_->subProp("Reliability Policy")->getValue().toString(); }
+  QString reliability() const {
+    return display_->topic_property_->subProp("Reliability Policy")->getValue().toString();
+  }
   void setReliability(const QString& policy) {
     display_->qos_profile_property_->initialize([this](rclcpp::QoS profile) { display_->qos_profile = profile; });
     display_->topic_property_->subProp("Reliability Policy")->setValue(policy);
@@ -102,14 +102,15 @@ class ImageObservationDisplayTest : public ::testing::Test {
 };
 
 TEST_F(ImageObservationDisplayTest, SensorDataQosIsDefaultAndRemainsConfigurable) {
+  const auto sensor_data = rclcpp::SensorDataQoS().get_rmw_qos_profile();
   EXPECT_EQ(reliability(), "Best Effort");
-  EXPECT_EQ(qos().get_rmw_qos_profile().reliability, RMW_QOS_POLICY_RELIABILITY_BEST_EFFORT);
-  EXPECT_NE(rclcpp::qos_check_compatible(rclcpp::SensorDataQoS(), qos()).compatibility, rclcpp::QoSCompatibility::Error);
+  EXPECT_EQ(qos().get_rmw_qos_profile().reliability, sensor_data.reliability);
+  EXPECT_EQ(qos().get_rmw_qos_profile().history, sensor_data.history);
+  EXPECT_EQ(qos().get_rmw_qos_profile().depth, sensor_data.depth);
   setReliability("Reliable");
   EXPECT_EQ(qos().get_rmw_qos_profile().reliability, RMW_QOS_POLICY_RELIABILITY_RELIABLE);
-  EXPECT_EQ(rclcpp::qos_check_compatible(rclcpp::SensorDataQoS(), qos()).compatibility, rclcpp::QoSCompatibility::Error);
   setReliability("Best Effort");
-  EXPECT_NE(rclcpp::qos_check_compatible(rclcpp::SensorDataQoS(), qos()).compatibility, rclcpp::QoSCompatibility::Error);
+  EXPECT_EQ(qos().get_rmw_qos_profile().reliability, RMW_QOS_POLICY_RELIABILITY_BEST_EFFORT);
 }
 
 TEST_F(ImageObservationDisplayTest, InvalidImageTimestampsAreSkippedAndRecoveryWorks) {
@@ -236,7 +237,7 @@ TEST(ImageObservationRendering, Mono16PreservesPixelValuesForBothByteOrders) {
   }
 }
 
-TEST(ImageObservationRendering, ClassLabelsRetainExistingNamesAndDeprecationInformation) {
+TEST(ImageObservationRendering, ClassLabelsIncludeDeprecationInformation) {
   using Class = msg::ObjectClassification;
   EXPECT_EQ(rendering::classificationName(Class::CAR), "CAR");
   EXPECT_EQ(rendering::classificationName(Class::VAN), "VAN (DEPRECATED)");
@@ -246,7 +247,7 @@ TEST(ImageObservationRendering, ClassLabelsRetainExistingNamesAndDeprecationInfo
   EXPECT_EQ(rendering::classificationName(255), "TYPE NOT IMPLEMENTED");
 }
 
-TEST_F(ImageObservationDisplayTest, ClassificationColorsAreConfigurableWithExistingDefaults) {
+TEST_F(ImageObservationDisplayTest, ClassificationColorsAreConfigurable) {
   auto object = makeObject();
   msg::ObjectClassification classification;
   classification.type = msg::ObjectClassification::CAR;
@@ -265,7 +266,6 @@ TEST_F(ImageObservationDisplayTest, ClassificationColorsAreConfigurableWithExist
   EXPECT_EQ(color(object), QColor(34, 56, 78));
 }
 
-
 TEST_F(ImageObservationDisplayTest, TaxonomyLabelsAndProbabilitiesAreRendered) {
   auto object = makeObject();
   msg::ObjectClassification classification;
@@ -278,7 +278,7 @@ TEST_F(ImageObservationDisplayTest, TaxonomyLabelsAndProbabilitiesAreRendered) {
   EXPECT_TRUE(render());
 }
 
-TEST_F(ImageObservationDisplayTest, RoadUserClassLabelsAndProbabilitiesArePreserved) {
+TEST_F(ImageObservationDisplayTest, RoadUserClassLabelsAndProbabilitiesAreRendered) {
   auto car = makeObject();
   msg::ObjectClassification classification;
   classification.type = msg::ObjectClassification::CAR;
@@ -287,7 +287,6 @@ TEST_F(ImageObservationDisplayTest, RoadUserClassLabelsAndProbabilitiesArePreser
   EXPECT_EQ(label(car), "42 CAR 0.90");
   EXPECT_EQ(color(car), rendering::defaultClassificationColor(msg::ObjectClassification::CAR));
 }
-
 
 }  // namespace displays
 }  // namespace perception_msgs

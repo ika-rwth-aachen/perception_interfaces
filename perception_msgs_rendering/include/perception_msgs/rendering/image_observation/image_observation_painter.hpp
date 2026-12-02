@@ -63,12 +63,12 @@ QImage toQImage(const sensor_msgs::msg::Image& image, std::string* error = nullp
 /**
  * @brief Paint annotations into @p target.
  *
- * Image evidence geometry is defined in source image pixels (image_width x image_height); each annotation
+ * Image observation geometry is defined in source image pixels (image_width x image_height); each annotation
  * is scaled from its own source size onto @p target, so the canvas may have any resolution.
- * Bounding box centers follow the message convention (pixel centers, x right, y down).
  */
 void paintImageObservation(QPainter& painter, const QRectF& target,
-                        const std::vector<ImageObservationAnnotation>& annotations, const ImageObservationStyle& style);
+                           const std::vector<ImageObservationAnnotation>& annotations,
+                           const ImageObservationStyle& style);
 
 /** @brief Human-readable name of an ObjectClassification type. */
 QString classificationName(uint8_t type);

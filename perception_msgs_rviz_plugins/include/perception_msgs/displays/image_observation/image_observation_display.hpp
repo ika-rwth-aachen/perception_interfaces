@@ -76,7 +76,7 @@ private:
 
   struct Selection {
     std::vector<rendering::ImageObservationAnnotation> annotations;
-    std::optional<rclcpp::Time> reference_stamp;  ///< newest selected evidence stamp
+    std::optional<rclcpp::Time> reference_stamp;  ///< newest selected observation stamp
     uint32_t source_width = 0, source_height = 0;
     size_t invalid = 0;
   };
@@ -87,10 +87,8 @@ private:
 
   Selection selectObservations(const std::optional<std::string>& image_frame) const;
   sensor_msgs::msg::Image::ConstSharedPtr findImage(const rclcpp::Time& stamp, double& dt_ms) const;
-  QString formatLabel(const perception_msgs::msg::Object& object,
-                      const perception_msgs::msg::ObjectWithObservation& observation) const;
-  QColor annotationColor(const perception_msgs::msg::Object& object,
-                         const perception_msgs::msg::ObjectWithObservation& observation) const;
+  QString formatLabel(const perception_msgs::msg::ObjectWithObservation& entry) const;
+  QColor annotationColor(const perception_msgs::msg::ObjectWithObservation& entry) const;
   rendering::ImageObservationStyle currentStyle() const;
   void updateSensorOptions(const std::set<uint64_t>& sensor_ids);
   /** @brief Compose the next frame for the widget; false while waiting for a matching image. */

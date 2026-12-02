@@ -463,7 +463,6 @@ namespace object_access {
     }
   }
 
-
   /**
    * @brief Indicates if given model contains an x-position.
    *
@@ -979,7 +978,6 @@ namespace object_access {
         return false;
     }
   }
-
 
 } // namespace object_access
 

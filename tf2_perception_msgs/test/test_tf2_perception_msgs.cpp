@@ -434,11 +434,6 @@ TEST(tf2_perception_msgs, transforms_ego_trajectories_with_optional_covariance) 
 }
 
 
-int main(int argc, char *argv[]) {
-  testing::InitGoogleTest(&argc, argv);
-  return RUN_ALL_TESTS();
-}
-
 TEST(tf2_perception_msgs, reject_pixel_transform) {
   ObjectState state, output;
   initializeState(state, BOX2D::MODEL_ID);
@@ -504,4 +499,9 @@ TEST(tf2_perception_msgs, unavailable_pose_groups_do_not_contaminate_available_e
       EXPECT_TRUE(std::isnan(getVelLon(output)));
     }
   }
+}
+
+int main(int argc, char *argv[]) {
+  testing::InitGoogleTest(&argc, argv);
+  return RUN_ALL_TESTS();
 }

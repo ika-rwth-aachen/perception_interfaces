@@ -24,7 +24,8 @@ struct ImageObservationFrame {
   QSize source_size;  ///< canvas size in source pixels; invalid shows @ref message instead
   std::vector<rendering::ImageObservationAnnotation> annotations;
   rendering::ImageObservationStyle style;
-  perception_msgs::msg::ObjectListWithObservation::ConstSharedPtr keep_alive;  ///< owns the observation the annotations point to
+  /// owns the observations the annotations point to
+  perception_msgs::msg::ObjectListWithObservation::ConstSharedPtr keep_alive;
   QString message;    ///< shown while there is nothing to draw
 };
 

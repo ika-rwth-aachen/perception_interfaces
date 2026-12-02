@@ -88,17 +88,17 @@ ImageObservationDisplay::ImageObservationDisplay() {
   sync_tolerance_property_->setMin(0.0);
 
   image_buffer_size_property_ = new IntProperty(
-      "Image Buffer", 30, "Number of images kept for matching delayed evidence.", image_source_property_,
+      "Image Buffer", 30, "Number of images kept for matching delayed observations.", image_source_property_,
       SLOT(queueRender()), this);
   image_buffer_size_property_->setMin(1);
   image_buffer_size_property_->setMax(300);
 
   // filter properties
-  filter_property_ = new Property("Filter", QVariant(), "Select which evidence is drawn.", this);
+  filter_property_ = new Property("Filter", QVariant(), "Select which observations are drawn.", this);
 
   sensor_id_property_ = new EditableEnumProperty(
       "Sensor ID", kAutoSensor,
-      "Camera whose evidence is drawn. 'auto' matches the image frame_id, or picks the lowest sensor ID "
+      "Camera whose observations are drawn. 'auto' matches the image frame_id, or picks the lowest sensor ID "
       "without an image.",
       filter_property_, SLOT(queueRender()), this);
   sensor_id_property_->addOption(kAutoSensor);
@@ -110,7 +110,7 @@ ImageObservationDisplay::ImageObservationDisplay() {
   min_existence_property_->setMax(1.0);
 
   show_stale_property_ = new BoolProperty(
-      "Show Stale", true, "Draw evidence that does not match the image stamp dashed instead of hiding them.",
+      "Show Stale", true, "Draw observations that do not match the image stamp dashed instead of hiding them.",
       filter_property_, SLOT(queueRender()), this);
 
   // object appearance properties
@@ -144,7 +144,7 @@ ImageObservationDisplay::ImageObservationDisplay() {
       "ROI", false, "Draw the crop/mask source rectangle.", appearance_properties_, SLOT(queueRender()), this);
 
   label_property_ = new BoolProperty(
-      "Label", true, "Draw a text label per evidence.", appearance_properties_, SLOT(queueRender()), this);
+      "Label", true, "Draw a text label per observation.", appearance_properties_, SLOT(queueRender()), this);
   label_format_property_ = new StringProperty(
       "Format", "{id} {class} {class_prob}",
       "Placeholders: {id} {class} {class_prob} {exist} {sensor}.", label_property_, SLOT(queueRender()), this);
@@ -153,14 +153,14 @@ ImageObservationDisplay::ImageObservationDisplay() {
   font_size_property_->setMin(6);
   font_size_property_->setMax(72);
 
-  color_mode_property_ =
-      new EnumProperty("Color Mode", "By class", "Annotation color.", appearance_properties_, SLOT(queueRender()), this);
+  color_mode_property_ = new EnumProperty("Color Mode", "By class", "Annotation color.", appearance_properties_,
+                                          SLOT(queueRender()), this);
   color_mode_property_->addOption("By class", static_cast<int>(ColorMode::ByClass));
   color_mode_property_->addOption("By object ID", static_cast<int>(ColorMode::ByObjectId));
   color_mode_property_->addOption("By sensor", static_cast<int>(ColorMode::BySensor));
   color_mode_property_->addOption("Fixed", static_cast<int>(ColorMode::Fixed));
-  fixed_color_property_ = new ColorProperty("Color", QColor(0, 255, 25),
-      "Color to visualize objects if no specific class color is defined.",
+  fixed_color_property_ = new ColorProperty(
+      "Color", QColor(0, 255, 25), "Color to visualize objects if no specific class color is defined.",
       appearance_properties_, SLOT(queueRender()), this);
 
   color_property_group_ = new BoolProperty(
@@ -317,8 +317,12 @@ ImageObservationDisplay::Selection ImageObservationDisplay::selectObservations(
   const double min_existence = min_existence_property_->getFloat();
   for (const auto& entry : object_list_->objects) {
     if (entry.object.existence_probability < min_existence || entry.observation.image.empty()) continue;
-    try { object_access::imageView(entry); candidates.push_back(&entry); }
-    catch (const std::exception&) { ++selection.invalid; }
+    try {
+      object_access::imageView(entry);
+      candidates.push_back(&entry);
+    } catch (const std::exception&) {
+      ++selection.invalid;
+    }
   }
   const auto text = sensor_id_property_->getStdString();
   const bool automatic = text == kAutoSensor || text.empty();
@@ -332,11 +336,13 @@ ImageObservationDisplay::Selection ImageObservationDisplay::selectObservations(
   }
   for (const auto* entry : candidates) {
     const auto image = object_access::imageView(*entry);
-    if (match_frame ? image.header.frame_id != *image_frame : !selected_sensor || image.sensor_id != *selected_sensor) continue;
+    const bool selected =
+        match_frame ? image.header.frame_id == *image_frame : selected_sensor && image.sensor_id == *selected_sensor;
+    if (!selected) continue;
     rendering::ImageObservationAnnotation annotation;
     annotation.observation = entry;
-    annotation.color = annotationColor(entry->object, *entry);
-    annotation.label = formatLabel(entry->object, *entry);
+    annotation.color = annotationColor(*entry);
+    annotation.label = formatLabel(*entry);
     selection.annotations.push_back(annotation);
     const rclcpp::Time stamp(image.header.stamp);
     if (!selection.reference_stamp || stamp > *selection.reference_stamp) selection.reference_stamp = stamp;
@@ -349,7 +355,7 @@ ImageObservationDisplay::Selection ImageObservationDisplay::selectObservations(
 }
 
 sensor_msgs::msg::Image::ConstSharedPtr ImageObservationDisplay::findImage(const rclcpp::Time& stamp,
-                                                                       double& dt_ms) const {
+                                                                          double& dt_ms) const {
   sensor_msgs::msg::Image::ConstSharedPtr best;
   dt_ms = std::numeric_limits<double>::infinity();
   for (const auto& image : images_) {
@@ -363,23 +369,24 @@ sensor_msgs::msg::Image::ConstSharedPtr ImageObservationDisplay::findImage(const
   return best;
 }
 
-QString ImageObservationDisplay::formatLabel(const perception_msgs::msg::Object& object,
-                                          const perception_msgs::msg::ObjectWithObservation& observation) const {
+QString ImageObservationDisplay::formatLabel(const perception_msgs::msg::ObjectWithObservation& entry) const {
+  const auto& object = entry.object;
   const auto classification = perception_msgs::object_access::getClassWithHighestProbability(object);
   QString text = label_format_property_->getString();
   text.replace("{id}", QString::number(object.id));
   text.replace("{class}", rendering::objectClassName(object.state));
-  text.replace("{class_prob}", classification.probability >= 0.0 ? QString::number(classification.probability, 'f', 2) : QString());
+  text.replace("{class_prob}",
+               classification.probability >= 0.0 ? QString::number(classification.probability, 'f', 2) : QString());
   text.replace("{exist}", QString::number(object.existence_probability, 'f', 2));
-  text.replace("{sensor}", QString::number(observation.object.state.sensor_id.front()));
+  text.replace("{sensor}", QString::number(object.state.sensor_id.front()));
   return text.simplified();
 }
 
-QColor ImageObservationDisplay::annotationColor(const perception_msgs::msg::Object& object,
-                                             const perception_msgs::msg::ObjectWithObservation& observation) const {
+QColor ImageObservationDisplay::annotationColor(const perception_msgs::msg::ObjectWithObservation& entry) const {
+  const auto& object = entry.object;
   switch (static_cast<ColorMode>(color_mode_property_->getOptionInt())) {
     case ColorMode::ByObjectId: return rendering::colorForId(object.id);
-    case ColorMode::BySensor: return rendering::colorForId(observation.object.state.sensor_id.front());
+    case ColorMode::BySensor: return rendering::colorForId(object.state.sensor_id.front());
     case ColorMode::Fixed: return fixed_color_property_->getColor();
     case ColorMode::ByClass:
     default:
@@ -426,19 +433,20 @@ bool ImageObservationDisplay::render() {
   Selection selection = selectObservations(image_frame);
 
   const std::string sensor_text = sensor_id_property_->getStdString();
-  if (sensor_text != kAutoSensor && !sensor_text.empty() &&
-      !sensorId(sensor_text))
+  if (sensor_text != kAutoSensor && !sensor_text.empty() && !sensorId(sensor_text))
     setStatus(StatusProperty::Error, "Filter", "Sensor ID must be 'auto' or an unsigned integer.");
   else
     deleteStatus("Filter");
 
   if (selection.invalid > 0)
     setStatus(StatusProperty::Warn, "Observation",
-              QString("%1 drawn, %2 invalid observations skipped").arg(selection.annotations.size()).arg(selection.invalid));
+              QString("%1 drawn, %2 invalid observations skipped")
+                  .arg(selection.annotations.size())
+                  .arg(selection.invalid));
   else if (object_list_)
     setStatus(StatusProperty::Ok, "Observation", QString("%1 drawn").arg(selection.annotations.size()));
 
-  // reference time: newest selected evidence, otherwise the object list itself
+  // reference time: newest selected observation, otherwise the object list itself
   std::optional<rclcpp::Time> reference = selection.reference_stamp;
   if (!reference && object_list_ && validStamp(object_list_->header.stamp))
     reference = rclcpp::Time(object_list_->header.stamp);
@@ -483,12 +491,13 @@ bool ImageObservationDisplay::render() {
       setStatus(StatusProperty::Ok, "Image", "Receiving " + image_topic_property_->getTopic());
   }
 
-  // drawing one camera's evidence onto another camera's image is almost always a misconfiguration
-  const auto foreign = canvas_msg ? std::find_if(selection.annotations.begin(), selection.annotations.end(),
-                                                 [&](const auto& a) {
-                                                   return a.observation->object.state.header.frame_id != canvas_msg->header.frame_id;
-                                                 })
-                                  : selection.annotations.end();
+  // drawing one camera's observations onto another camera's image is almost always a misconfiguration
+  const auto foreign =
+      canvas_msg ? std::find_if(selection.annotations.begin(), selection.annotations.end(),
+                                [&](const auto& a) {
+                                  return a.observation->object.state.header.frame_id != canvas_msg->header.frame_id;
+                                })
+                 : selection.annotations.end();
   if (foreign != selection.annotations.end())
     setStatus(StatusProperty::Warn, "Frame",
               QString::fromStdString("Observation in frame '" + foreign->observation->object.state.header.frame_id +
@@ -496,13 +505,14 @@ bool ImageObservationDisplay::render() {
   else
     deleteStatus("Frame");
 
-  // stale = evidence not taken at the time of the shown canvas
+  // stale = observation not taken at the time of the shown canvas
   std::optional<rclcpp::Time> canvas_stamp = reference;
   if (canvas_msg) canvas_stamp = rclcpp::Time(canvas_msg->header.stamp);
   if (canvas_stamp) {
-    for (auto& annotation : selection.annotations)
-      annotation.stale =
-          std::abs((rclcpp::Time(annotation.observation->object.state.header.stamp) - *canvas_stamp).seconds()) * 1e3 > tolerance_ms;
+    for (auto& annotation : selection.annotations) {
+      const rclcpp::Time stamp(annotation.observation->object.state.header.stamp);
+      annotation.stale = std::abs((stamp - *canvas_stamp).seconds()) * 1e3 > tolerance_ms;
+    }
   }
   if (!show_stale_property_->getBool()) {
     selection.annotations.erase(std::remove_if(selection.annotations.begin(), selection.annotations.end(),
@@ -510,7 +520,7 @@ bool ImageObservationDisplay::render() {
                                 selection.annotations.end());
   }
 
-  // canvas geometry; keeps the last known size so the view does not jump when a frame has no evidence
+  // canvas geometry; keeps the last known size so the view does not jump when a frame has no observations
   if (!canvas_image.isNull()) {
     last_source_size_ = canvas_image.size();
   } else if (selection.source_width > 0) {

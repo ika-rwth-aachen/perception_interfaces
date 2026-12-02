@@ -1,4 +1,11 @@
-"""Semantic labels for ObjectClassification.type values."""
+# Copyright Institute for Automotive Engineering (ika), RWTH Aachen University
+# SPDX-License-Identifier: MIT
+
+"""
+Traffic-light and traffic-sign classifications.
+
+This module provides labels and groups of ObjectClassification types.
+"""
 
 from perception_msgs.msg import ObjectClassification
 
@@ -65,14 +72,6 @@ LABELS = {
 }
 
 
-def taxonomy_label(class_id):
-    return LABELS.get(class_id, "")
-
-
-def traffic_light_class(label):
-    return LIGHT_LABELS.get(label, ObjectClassification.TRAFFIC_LIGHT_UNKNOWN)
-
-
 LIGHT_LABELS = {
     "green": ObjectClassification.TRAFFIC_LIGHT_GREEN,
     "left,red": ObjectClassification.TRAFFIC_LIGHT_LEFT_RED,
@@ -90,8 +89,25 @@ LIGHT_LABELS = {
 }
 
 
-def traffic_light_color(class_id):
-    """Color group used by geometry and map association."""
+def taxonomy_label(class_id: int) -> str:
+    """Get the lower-case constant name of a traffic-light or traffic-sign class, empty for all other classes."""
+    return LABELS.get(class_id, "")
+
+
+def traffic_light_class(label: str) -> int:
+    """Get the traffic-light class of a classifier label such as "red" or "left,red,straight"."""
+    return LIGHT_LABELS.get(label, ObjectClassification.TRAFFIC_LIGHT_UNKNOWN)
+
+
+def traffic_light_color(class_id: int) -> int:
+    """
+    Get the color group of a traffic-light class.
+
+    All classes with a red light, including those with additional arrows, belong to the red group.
+
+    Returns:
+        0 unknown, 1 red, 2 red-yellow, 3 yellow, 4 green, 255 off
+    """
     if class_id == ObjectClassification.TRAFFIC_LIGHT_GREEN:
         return 4
     if class_id == ObjectClassification.TRAFFIC_LIGHT_YELLOW:

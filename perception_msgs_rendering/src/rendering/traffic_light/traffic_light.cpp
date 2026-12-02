@@ -118,7 +118,8 @@ void TrafficLight::setSceneNodePose(const perception_msgs::msg::ObjectState& sta
   geometry_msgs::msg::Pose gm_pose = perception_msgs::object_access::getPose(state);
   // A point estimate has no measured orientation; use identity for drawing only.
   auto& rotation = gm_pose.orientation;
-  if (!std::isfinite(rotation.x) || !std::isfinite(rotation.y) || !std::isfinite(rotation.z) || !std::isfinite(rotation.w)) {
+  if (!std::isfinite(rotation.x) || !std::isfinite(rotation.y) || !std::isfinite(rotation.z) ||
+      !std::isfinite(rotation.w)) {
     rotation.x = rotation.y = rotation.z = 0.0;
     rotation.w = 1.0;
   }

@@ -4,19 +4,15 @@
 #include "perception_msgs/rendering/traffic_sign/traffic_sign.hpp"
 
 #include <cmath>
-#include <cstdint>
 #include <stdexcept>
-#include <string>
 
+#include <OgreQuaternion.h>
 #include <OgreSceneManager.h>
 #include <OgreSceneNode.h>
-#include <OgreQuaternion.h>
 #include "perception_msgs_utils/object_access.hpp"
 
 namespace perception_msgs {
 namespace rendering {
-
-std::string trafficSignTypeName(uint8_t type) { return object_access::taxonomyLabel(type); }
 
 TrafficSign::TrafficSign(Ogre::SceneManager* scene_manager, Ogre::SceneNode* parent_node)
     : scene_manager_(scene_manager),
@@ -35,7 +31,8 @@ void TrafficSign::setVisualizeType(const bool& value) { visualize_type_ = value;
 void TrafficSign::setObjectState(const perception_msgs::msg::ObjectState& state) {
   using namespace object_access;
   using Sign = perception_msgs::msg::HEXAMOTION;
-  if (state.model_id != Sign::MODEL_ID || !isTrafficSignClass(bestClass(state))) throw std::invalid_argument("Expected a traffic-sign state");
+  if (state.model_id != Sign::MODEL_ID || !isTrafficSignClass(bestClass(state)))
+    throw std::invalid_argument("Expected a traffic-sign state");
   sanityCheckFullState(state);
 
   if (text_ && text_->isAttached()) text_->getParentSceneNode()->detachObject(text_.get());
@@ -44,7 +41,8 @@ void TrafficSign::setObjectState(const perception_msgs::msg::ObjectState& state)
   marker_.reset();
   if (!hasValidPosition(state)) return;
 
-  const bool oriented = isComponentValid(state, Sign::ROLL) && isComponentValid(state, Sign::PITCH) && isComponentValid(state, Sign::YAW);
+  const bool oriented =
+      isComponentValid(state, Sign::ROLL) && isComponentValid(state, Sign::PITCH) && isComponentValid(state, Sign::YAW);
   const auto pose = getPose(state);
   Ogre::Vector3 position(pose.position.x, pose.position.y, pose.position.z);
   Ogre::Quaternion orientation = Ogre::Quaternion::IDENTITY;
@@ -58,8 +56,8 @@ void TrafficSign::setObjectState(const perception_msgs::msg::ObjectState& state)
   scene_node_->setPosition(position);
   scene_node_->setOrientation(orientation);
 
-  const bool face_geometry = oriented && isComponentValid(state, Sign::WIDTH) && isComponentValid(state, Sign::HEIGHT) &&
-                             getWidth(state) > 0. && getHeight(state) > 0.;
+  const bool face_geometry = oriented && isComponentValid(state, Sign::WIDTH) &&
+                             isComponentValid(state, Sign::HEIGHT) && getWidth(state) > 0. && getHeight(state) > 0.;
   const Ogre::ColourValue color(1., 1., 1., 1.);
   double label_height = 0.3;
   if (face_geometry) {
@@ -82,7 +80,7 @@ void TrafficSign::setObjectState(const perception_msgs::msg::ObjectState& state)
   }
 
   if (visualize_type_) {
-    text_ = std::make_unique<rviz_rendering::MovableText>(trafficSignTypeName(bestClass(state)), "Liberation Sans", 0.2);
+    text_ = std::make_unique<rviz_rendering::MovableText>(taxonomyLabel(bestClass(state)), "Liberation Sans", 0.2);
     text_->setColor(color);
     text_->setLocalTranslation(Ogre::Vector3(0., 0., label_height));
     scene_node_->attachObject(text_.get());

@@ -39,8 +39,9 @@ namespace tf2 {
 
     bool unavailable_position = false, unavailable_orientation = false;
     const auto preparePose = [&](gm::Pose& pose) {
-      unavailable_position = !std::isfinite(pose.position.x) || !std::isfinite(pose.position.y) || !std::isfinite(pose.position.z);
+      const auto& p = pose.position;
       const auto& q = pose.orientation;
+      unavailable_position = !std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z);
       unavailable_orientation = !std::isfinite(q.x) || !std::isfinite(q.y) || !std::isfinite(q.z) || !std::isfinite(q.w);
       if (unavailable_position) pose.position = gm::Point();
       if (unavailable_orientation) {

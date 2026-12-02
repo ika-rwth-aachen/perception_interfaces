@@ -25,13 +25,13 @@ class UnknownModelError(Exception):
 
 def get_continuous_state_size(obj: Union[T, int]) -> int:
     """Get the continuous state size for a given object, object state, or model ID.
-
+    
     Args:
         obj: Object, ObjectState instance, or model ID
-
+        
     Returns:
         int: Size of the continuous state vector
-
+        
     Raises:
         UnknownModelError: If the model ID is not recognized
     """
@@ -57,13 +57,13 @@ def get_continuous_state_size(obj: Union[T, int]) -> int:
 
 def get_discrete_state_size(obj: Union[T, int]) -> int:
     """Get the discrete state size for a given object, object state, or model ID.
-
+    
     Args:
         obj: Object, ObjectState instance, or model ID
-
+        
     Returns:
         int: Size of the discrete state vector
-
+        
     Raises:
         UnknownModelError: If the model ID is not recognized
     """
@@ -89,10 +89,10 @@ def get_discrete_state_size(obj: Union[T, int]) -> int:
 
 def get_continuous_state_covariance_size(obj: Union[T, int]) -> int:
     """Get the continuous state covariance size for a given object, object state, or model ID.
-
+    
     Args:
         obj: Object, ObjectState instance, or model ID
-
+        
     Returns:
         int: Size of the continuous state covariance matrix (flattened)
     """
@@ -113,7 +113,7 @@ def set_continuous_state_covariance_to_unknown_at(obj: T, i: int, j: int) -> Non
     """Set the continuous state covariance to unknown at position (i,j).
 
     Empty storage remains empty; per-component validity markers are not recorded.
-
+    
     Args:
         obj: Object or ObjectState instance
         i: Row index
@@ -123,4 +123,4 @@ def set_continuous_state_covariance_to_unknown_at(obj: T, i: int, j: int) -> Non
     if not state.continuous_state_covariance:
         return
     n = get_continuous_state_size(state)
-    state.continuous_state_covariance[n * i + j] = CONTINUOUS_STATE_COVARIANCE_UNKNOWN
+    state.continuous_state_covariance[n * i + j] = CONTINUOUS_STATE_COVARIANCE_UNKNOWN 

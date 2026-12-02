@@ -44,8 +44,6 @@ class TrafficSignDisplay : public rviz_common::MessageFilterDisplay<perception_m
   bool validateFloats(perception_msgs::msg::ObjectList::ConstSharedPtr msg);
   void timeoutTimerCallback();
 
- protected:
-
   rviz_common::properties::BoolProperty* enable_type_property_;
   rviz_common::properties::BoolProperty* enable_timeout_property_;
   rviz_common::properties::FloatProperty* timeout_property_;
