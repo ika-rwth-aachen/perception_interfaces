@@ -1,6 +1,9 @@
 // Copyright Institute for Automotive Engineering (ika), RWTH Aachen University
 // SPDX-License-Identifier: MIT
 
+#include <map>
+#include <set>
+
 #include <gtest/gtest.h>
 
 #include <QApplication>
@@ -9,6 +12,7 @@
 #include <rviz_common/properties/bool_property.hpp>
 #include <rviz_common/properties/color_property.hpp>
 #include <rviz_common/properties/editable_enum_property.hpp>
+#include <rviz_common/properties/enum_property.hpp>
 #include <rviz_common/properties/qos_profile_property.hpp>
 
 #include "perception_msgs/displays/image_observation/image_observation_display.hpp"
@@ -18,6 +22,8 @@ namespace displays {
 
 class ImageObservationDisplayTest : public ::testing::Test {
  protected:
+  using ColorMode = ImageObservationDisplay::ColorMode;
+
   void SetUp() override {
     display_ = std::make_unique<ImageObservationDisplay>();
     display_->widget_ = std::make_unique<ImageObservationWidget>();
@@ -71,8 +77,17 @@ class ImageObservationDisplayTest : public ::testing::Test {
   void setClassColor(uint8_t type, const QColor& color) {
     display_->classification_color_properties_.at(type)->setColor(color);
   }
-  void setGeneralColor(const QColor& color) { display_->fixed_color_property_->setColor(color); }
-  void enableClassColors(bool enabled) { display_->color_property_group_->setBool(enabled); }
+  void setFixedColor(const QColor& color) { display_->fixed_color_property_->setColor(color); }
+  void setSignColor(const QColor& color) { display_->traffic_sign_color_property_->setColor(color); }
+  void setColorMode(ColorMode mode) {
+    static const std::map<ColorMode, QString> names = {{ColorMode::ByClass, "By class"},
+                                                       {ColorMode::ByObjectId, "By object ID"},
+                                                       {ColorMode::BySensor, "By sensor"},
+                                                       {ColorMode::Fixed, "Fixed"}};
+    display_->color_mode_property_->setString(names.at(mode));
+  }
+  bool fixedColorHidden() const { return display_->fixed_color_property_->getHidden(); }
+  bool signColorHidden() const { return display_->traffic_sign_color_property_->getHidden(); }
   bool render() {
     const bool rendered = display_->render();
     display_->dirty_ = !rendered;
@@ -82,6 +97,7 @@ class ImageObservationDisplayTest : public ::testing::Test {
   auto select(const std::optional<std::string>& frame) const {
     return display_->selectObservations(frame).annotations;
   }
+  auto frames() const { return display_->selectObservations(std::nullopt).frames; }
 
   void selectSensor(const std::string& sensor) {
     display_->sensor_id_property_->setValue(QString::fromStdString(sensor));
@@ -255,15 +271,70 @@ TEST_F(ImageObservationDisplayTest, ClassificationColorsAreConfigurable) {
   object.object.state.classifications = {classification};
   setClassColor(classification.type, QColor(12, 34, 56));
   EXPECT_EQ(color(object), QColor(12, 34, 56));
-  setGeneralColor(QColor(78, 90, 12));
-  enableClassColors(false);
+  setFixedColor(QColor(78, 90, 12));
+  setColorMode(ColorMode::Fixed);
   EXPECT_EQ(color(object), QColor(78, 90, 12));
-  enableClassColors(true);
+  setColorMode(ColorMode::ByClass);
   object.object.state.classifications.front().type = msg::ObjectClassification::VAN;
   EXPECT_EQ(color(object), QColor(128, 128, 128));
   object.object.state.classifications.front().type = msg::ObjectClassification::UNCLASSIFIED;
   setClassColor(msg::ObjectClassification::UNKNOWN, QColor(34, 56, 78));
   EXPECT_EQ(color(object), QColor(34, 56, 78));
+}
+
+TEST_F(ImageObservationDisplayTest, ColorModeShowsOnlyItsOwnColorSettings) {
+  EXPECT_TRUE(fixedColorHidden());
+  EXPECT_FALSE(signColorHidden());
+  setColorMode(ColorMode::Fixed);
+  EXPECT_FALSE(fixedColorHidden());
+  EXPECT_TRUE(signColorHidden());
+  setColorMode(ColorMode::ByObjectId);
+  EXPECT_TRUE(fixedColorHidden());
+  EXPECT_TRUE(signColorHidden());
+}
+
+TEST_F(ImageObservationDisplayTest, TrafficLightsShowTheirStateAndSignsTheirColor) {
+  auto object = makeObject();
+  msg::ObjectClassification classification;
+  classification.probability = 1.;
+  object.object.state.classifications = {classification};
+  auto& type = object.object.state.classifications.front().type;
+  type = msg::ObjectClassification::TRAFFIC_LIGHT_RED;
+  const QColor red = color(object);
+  type = msg::ObjectClassification::TRAFFIC_LIGHT_GREEN;
+  const QColor green = color(object);
+  EXPECT_NE(red, green);
+  EXPECT_GT(red.red(), red.green());
+  EXPECT_GT(green.green(), green.red());
+  type = msg::ObjectClassification::TRAFFIC_SIGN;
+  setSignColor(QColor(1, 2, 3));
+  EXPECT_EQ(color(object), QColor(1, 2, 3));
+}
+
+TEST_F(ImageObservationDisplayTest, ImageBufferKeepsOneSecond) {
+  for (int32_t stamp = 10; stamp <= 13; ++stamp) receiveImage(makeImage(stamp));
+  EXPECT_EQ(bufferedImages(), 2u);
+}
+
+TEST_F(ImageObservationDisplayTest, AvailableFramesAreReportedForDiagnostics) {
+  receiveObjects({makeObject("left", 1), makeObject("right", 2)});
+  EXPECT_EQ(frames(), (std::set<std::string>{"left", "right"}));
+  receiveImage(makeImage(10, "other"));
+  EXPECT_NO_THROW(render());
+}
+
+TEST_F(ImageObservationDisplayTest, DetailsDescribeTheObservation) {
+  auto object = makeObject();
+  msg::ObjectClassification classification;
+  classification.type = msg::ObjectClassification::CAR;
+  classification.probability = .75;
+  object.object.state.classifications = {classification};
+  receiveObjects({object});
+  const auto annotations = select(std::string("left"));
+  ASSERT_EQ(annotations.size(), 1u);
+  EXPECT_TRUE(annotations.front().details.startsWith("Object 42: CAR"));
+  EXPECT_TRUE(annotations.front().details.contains("CAR 0.75"));
+  EXPECT_TRUE(annotations.front().details.contains("Frame left"));
 }
 
 TEST_F(ImageObservationDisplayTest, TaxonomyLabelsAndProbabilitiesAreRendered) {
@@ -286,6 +357,52 @@ TEST_F(ImageObservationDisplayTest, RoadUserClassLabelsAndProbabilitiesAreRender
   car.object.state.classifications = {classification};
   EXPECT_EQ(label(car), "42 CAR 0.90");
   EXPECT_EQ(color(car), rendering::defaultClassificationColor(msg::ObjectClassification::CAR));
+}
+
+TEST(ImageObservationRendering, HitTestingPrefersTheSmallestBox) {
+  auto make = [](double size) {
+    msg::ObjectWithObservation object;
+    object.object.existence_probability = 1.;
+    object_access::initializeState(object.object, msg::BOX2D::MODEL_ID);
+    object.object.state.header.frame_id = "left";
+    object.object.state.sensor_id = {1};
+    object.object.state.continuous_state = {40, 30, size, size, 0};
+    object.object.state.discrete_state = {80, 60, 0, 0, 0, 0};
+    object.observation.image.emplace_back();
+    return object;
+  };
+  const auto large = make(40), small = make(10);
+  std::vector<rendering::ImageObservationAnnotation> annotations(2);
+  annotations[0].observation = &large;
+  annotations[1].observation = &small;
+  const QRectF target(0, 0, 160, 120);  // twice the source size
+  EXPECT_EQ(rendering::annotationAt(target, annotations, QPointF(80, 60)), 1);
+  EXPECT_EQ(rendering::annotationAt(target, annotations, QPointF(50, 60)), 0);
+  EXPECT_EQ(rendering::annotationAt(target, annotations, QPointF(5, 5)), -1);
+}
+
+TEST(ImageObservationWidget, ZoomKeepsThePointUnderTheCursor) {
+  ImageObservationWidget widget;
+  widget.resize(320, 240);
+  ImageObservationFrame frame;
+  frame.source_size = QSize(80, 60);
+  widget.setFrame(frame);
+  EXPECT_EQ(widget.canvasRect(), QRectF(0, 0, 320, 240));
+
+  const QPointF cursor(80, 60);
+  const QRectF before = widget.canvasRect();
+  const QPointF source((cursor.x() - before.left()) / before.width(), (cursor.y() - before.top()) / before.height());
+  widget.zoomAt(cursor, 4.0);
+  const QRectF after = widget.canvasRect();
+  EXPECT_DOUBLE_EQ(after.width(), 1280.0);
+  EXPECT_NEAR(after.left() + source.x() * after.width(), cursor.x(), 1e-9);
+  EXPECT_NEAR(after.top() + source.y() * after.height(), cursor.y(), 1e-9);
+
+  widget.zoomAt(QPointF(0, 0), 0.01);  // never smaller than the fitted view
+  EXPECT_EQ(widget.canvasRect(), QRectF(0, 0, 320, 240));
+  widget.zoomAt(cursor, 2.0);
+  widget.resetView();
+  EXPECT_EQ(widget.canvasRect(), QRectF(0, 0, 320, 240));
 }
 
 }  // namespace displays

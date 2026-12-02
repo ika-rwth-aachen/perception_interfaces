@@ -76,7 +76,7 @@ Image objects use the [BOX2D.msg](perception_msgs/msg/BOX2D.msg) state model (mo
 
 ### Utilities and visualization
 
-The C++ and Python utilities in [perception_msgs_utils](perception_msgs_utils/) validate geometry, dimensions, acquisition headers, probabilities and payload layout of observations. In C++, `imageView()` provides a zero-copy view of an image observation and its geometry. The metric TF transforms in [tf2_perception_msgs](tf2_perception_msgs/) reject BOX2D states. The `perception_msgs/ImageObservation` RViz display draws image observations in a separate panel, optionally on top of the synchronized camera image or as a mosaic of crops, including masks and labels. The `perception_msgs/TrafficLight` and `perception_msgs/TrafficSign` RViz displays show HEXAMOTION objects with traffic-light and traffic-sign classes.
+The C++ and Python utilities in [perception_msgs_utils](perception_msgs_utils/) validate geometry, dimensions, acquisition headers, probabilities and payload layout of observations. In C++, `imageView()` provides a zero-copy view of an image observation and its geometry. The metric TF transforms in [tf2_perception_msgs](tf2_perception_msgs/) reject BOX2D states. The `perception_msgs/ImageObservation` RViz display draws image observations with boxes, masks and labels in a separate panel, on top of the synchronized camera image or, without an image topic, as a mosaic of crops. Hovering an object shows its details; the view zooms and pans with the mouse. The `perception_msgs/TrafficLight` and `perception_msgs/TrafficSign` RViz displays show HEXAMOTION objects with traffic-light and traffic-sign classes.
 
 ## Dynamic States
 

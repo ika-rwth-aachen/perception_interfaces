@@ -64,14 +64,12 @@ protected:
 
 private Q_SLOTS:
   void updateImageSubscription();
-  void updateSourceVisibility();
+  void updateColorVisibility();
   void queueRender();
 
 private:
   friend class ImageObservationDisplayTest;
 
-  enum class ImageSource : int { ImageTopic = 0, CropMosaic = 1, Blank = 2 };
-  enum class SyncMode : int { Synchronized = 0, LatestImage = 1 };
   enum class ColorMode : int { ByClass = 0, ByObjectId = 1, BySensor = 2, Fixed = 3 };
 
   struct Selection {
@@ -79,6 +77,7 @@ private:
     std::optional<rclcpp::Time> reference_stamp;  ///< newest selected observation stamp
     uint32_t source_width = 0, source_height = 0;
     size_t invalid = 0;
+    std::set<std::string> frames;  ///< frames of all valid observations, selected or not
   };
 
   void subscribeImage();
@@ -88,19 +87,21 @@ private:
   Selection selectObservations(const std::optional<std::string>& image_frame) const;
   sensor_msgs::msg::Image::ConstSharedPtr findImage(const rclcpp::Time& stamp, double& dt_ms) const;
   QString formatLabel(const perception_msgs::msg::ObjectWithObservation& entry) const;
+  QString formatDetails(const perception_msgs::msg::ObjectWithObservation& entry) const;
   QColor annotationColor(const perception_msgs::msg::ObjectWithObservation& entry) const;
   rendering::ImageObservationStyle currentStyle() const;
   void updateSensorOptions(const std::set<uint64_t>& sensor_ids);
   /** @brief Compose the next frame for the widget; false while waiting for a matching image. */
   bool render();
 
-  // image source
-  rviz_common::properties::EnumProperty* image_source_property_;
+  bool synchronized() const;
+
+  // camera image
   rviz_common::properties::RosTopicProperty* image_topic_property_;
   rviz_common::properties::EditableEnumProperty* image_transport_property_;
-  rviz_common::properties::EnumProperty* sync_mode_property_;
+  rviz_common::properties::BoolProperty* sync_property_;
   rviz_common::properties::FloatProperty* sync_tolerance_property_;
-  rviz_common::properties::IntProperty* image_buffer_size_property_;
+  rviz_common::properties::FloatProperty* image_alpha_property_;
 
   // filter
   rviz_common::properties::Property* filter_property_;
@@ -110,11 +111,8 @@ private:
 
   // appearance
   rviz_common::properties::Property* appearance_properties_;
-  rviz_common::properties::BoolProperty* color_property_group_;
-  std::map<uint8_t, rviz_common::properties::ColorProperty*> classification_color_properties_;
   rviz_common::properties::BoolProperty* box_property_;
   rviz_common::properties::FloatProperty* box_line_width_property_;
-  rviz_common::properties::FloatProperty* box_fill_alpha_property_;
   rviz_common::properties::BoolProperty* mask_property_;
   rviz_common::properties::EnumProperty* mask_mode_property_;
   rviz_common::properties::FloatProperty* mask_alpha_property_;
@@ -123,10 +121,11 @@ private:
   rviz_common::properties::BoolProperty* label_property_;
   rviz_common::properties::StringProperty* label_format_property_;
   rviz_common::properties::IntProperty* font_size_property_;
+  rviz_common::properties::BoolProperty* info_property_;
   rviz_common::properties::EnumProperty* color_mode_property_;
+  std::map<uint8_t, rviz_common::properties::ColorProperty*> classification_color_properties_;
+  rviz_common::properties::ColorProperty* traffic_sign_color_property_;
   rviz_common::properties::ColorProperty* fixed_color_property_;
-
-  rviz_common::properties::FloatProperty* image_alpha_property_;
 
   // owned here; destroyed before rviz_common::Display deletes the dock panel that hosts it
   std::unique_ptr<ImageObservationWidget> widget_;

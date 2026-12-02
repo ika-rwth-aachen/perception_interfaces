@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
 
 #include <QFont>
 #include <QFontMetricsF>
@@ -174,23 +175,40 @@ void paintMask(QPainter& painter, const ImageObservationView& image, const QTran
   }
 }
 
-void paintLabel(QPainter& painter, const QRectF& anchor, const QRectF& target, const QString& text,
-                const QColor& color, const ImageObservationStyle& style, double opacity) {
-  if (text.isEmpty()) return;
-  QFont font = painter.font();
-  font.setPixelSize(std::max(6, style.font_pixel_size));
-  font.setBold(true);
-  painter.setFont(font);
+/** @brief Size of the label box for @p text; empty for empty text. */
+QSizeF labelSize(const QString& text, const QFont& font) {
+  if (text.isEmpty()) return QSizeF();
   const QFontMetricsF metrics(font);
   const double pad = 0.25 * metrics.height();
-  const QSizeF size(metrics.horizontalAdvance(text) + 2 * pad, metrics.height() + pad);
+  return QSizeF(metrics.horizontalAdvance(text) + 2 * pad, metrics.height() + pad);
+}
 
-  // above the box if possible, otherwise inside its top edge; always inside the canvas
-  double x = std::clamp(anchor.left(), target.left(), std::max(target.left(), target.right() - size.width()));
-  double y = anchor.top() - size.height();
-  if (y < target.top()) y = std::max(target.top(), anchor.top());
-  const QRectF rect(QPointF(x, y), size);
+/**
+ * @brief Place a label near @p anchor inside @p bounds without overlapping the labels in @p placed.
+ *
+ * Prefers the position above the box, then inside its top edge, then below it; if all of them are taken, the
+ * label is stacked upwards from the preferred position.
+ */
+QRectF placeLabel(const QRectF& anchor, const QRectF& bounds, const QSizeF& size, const std::vector<QRectF>& placed) {
+  const auto clamped = [&](double y) {
+    const double x = std::clamp(anchor.left(), bounds.left(), std::max(bounds.left(), bounds.right() - size.width()));
+    y = std::clamp(y, bounds.top(), std::max(bounds.top(), bounds.bottom() - size.height()));
+    return QRectF(QPointF(x, y), size);
+  };
+  const auto is_free = [&](const QRectF& rect) {
+    return std::none_of(placed.begin(), placed.end(), [&](const QRectF& other) { return other.intersects(rect); });
+  };
+  for (const double y : {anchor.top() - size.height(), anchor.top(), anchor.bottom()}) {
+    const QRectF rect = clamped(y);
+    if (is_free(rect)) return rect;
+  }
+  QRectF rect = clamped(anchor.top() - size.height());
+  for (int i = 0; i < 16 && !is_free(rect); ++i) rect = clamped(rect.top() - size.height());
+  return rect;
+}
 
+void paintLabel(QPainter& painter, const QRectF& rect, const QString& text, const QColor& color,
+                const ImageObservationStyle& style, double opacity) {
   QColor background = color;
   background.setAlphaF(std::clamp(style.label_background_alpha * opacity, 0.0, 1.0));
   painter.setPen(Qt::NoPen);
@@ -202,7 +220,7 @@ void paintLabel(QPainter& painter, const QRectF& anchor, const QRectF& target, c
   QColor text_color = luminance > 0.6 ? QColor(0, 0, 0) : QColor(255, 255, 255);
   text_color.setAlphaF(std::clamp(opacity, 0.0, 1.0));
   painter.setPen(text_color);
-  painter.drawText(rect.adjusted(pad, 0, -pad, 0), Qt::AlignVCenter | Qt::AlignLeft, text);
+  painter.drawText(rect, Qt::AlignCenter, text);
 }
 
 }  // namespace
@@ -234,83 +252,120 @@ void paintImageObservation(QPainter& painter, const QRectF& target,
                            const std::vector<ImageObservationAnnotation>& annotations,
                            const ImageObservationStyle& style) {
   painter.save();
-  painter.setClipRect(target);
+  painter.setClipRect(target, painter.hasClipping() ? Qt::IntersectClip : Qt::ReplaceClip);
+  const QRectF visible = painter.clipBoundingRect().isEmpty() ? target : painter.clipBoundingRect() & target;
   painter.setRenderHint(QPainter::Antialiasing, true);
   painter.setRenderHint(QPainter::TextAntialiasing, true);
 
-  // layer by layer so that labels are never covered by another object's mask or box
-  const auto valid = [](const ImageObservationAnnotation& a) {
-    if (!a.observation) return false;
+  // valid annotations, drawn in order with the highlighted one on top
+  std::vector<const ImageObservationAnnotation*> items;
+  for (const auto& a : annotations) {
+    if (!a.observation) continue;
     try {
       object_access::imageView(*a.observation);
-      return true;
+      items.push_back(&a);
     } catch (const std::exception&) {
-      return false;
     }
-  };
+  }
+  std::stable_partition(items.begin(), items.end(), [](const auto* a) { return !a->highlighted; });
+  const auto view = [](const ImageObservationAnnotation* a) { return object_access::imageView(*a->observation); };
+
+  // layer by layer so that labels are never covered by another object's mask or box
   if (style.draw_crop) {
-    for (const auto& a : annotations) {
-      if (!valid(a)) continue;
-      const auto image = object_access::imageView(*a.observation);
+    for (const auto* a : items) {
+      const auto image = view(a);
       if (image.crop.data.empty() || !hasRoi(image)) continue;
       const QImage crop = toQImage(image.crop);
       if (crop.isNull()) continue;
+      const QRectF rect = sourceToTarget(image, target).mapRect(roiRect(image));
       painter.save();
-      painter.setOpacity(a.stale ? style.stale_opacity : 1.0);
-      painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-      painter.drawImage(sourceToTarget(image, target).mapRect(roiRect(image)), crop);
+      painter.setOpacity(a->stale ? style.stale_opacity : 1.0);
+      // smooth when shrinking or slightly enlarging, crisp pixels when zoomed in
+      painter.setRenderHint(QPainter::SmoothPixmapTransform, rect.width() < 2.0 * crop.width());
+      painter.drawImage(rect, crop);
       painter.restore();
     }
   }
 
   if (style.draw_mask) {
-    for (const auto& a : annotations) {
-      if (!valid(a)) continue;
-      const auto image = object_access::imageView(*a.observation);
-      paintMask(painter, image, sourceToTarget(image, target), a.color, style,
-                a.stale ? style.stale_opacity : 1.0, a.stale);
+    for (const auto* a : items) {
+      const auto image = view(a);
+      paintMask(painter, image, sourceToTarget(image, target), a->color, style, a->stale ? style.stale_opacity : 1.0,
+                a->stale);
     }
   }
 
-  for (const auto& a : annotations) {
-    if (!valid(a)) continue;
-    const auto image = object_access::imageView(*a.observation);
-    const double opacity = a.stale ? style.stale_opacity : 1.0;
+  for (const auto* a : items) {
+    const auto image = view(a);
+    const double opacity = a->stale ? style.stale_opacity : 1.0;
     const QTransform transform = sourceToTarget(image, target);
 
     if (style.draw_roi && hasRoi(image)) {
-      QColor roi_color = a.color;
+      QColor roi_color = a->color;
       roi_color.setAlphaF(0.8 * opacity);
-      QPen pen(roi_color, 1.0, Qt::DashLine);
-      painter.setPen(pen);
+      painter.setPen(QPen(roi_color, 1.0, Qt::DashLine));
       painter.setBrush(Qt::NoBrush);
       painter.drawRect(transform.mapRect(roiRect(image)));
     }
 
-    if (style.draw_box) {
-      QColor line_color = a.color;
+    if (style.draw_box || a->highlighted) {
+      QColor line_color = a->color;
       line_color.setAlphaF(opacity);
-      QPen pen(line_color, style.box_line_width);
+      QPen pen(line_color, style.box_line_width * (a->highlighted ? style.highlight_line_scale : 1.0));
       pen.setJoinStyle(Qt::MiterJoin);
-      if (a.stale) pen.setStyle(Qt::DashLine);
-      QColor fill = a.color;
-      fill.setAlphaF(std::clamp(style.box_fill_alpha * opacity, 0.0, 1.0));
+      if (a->stale) pen.setStyle(Qt::DashLine);
       painter.setPen(pen);
-      painter.setBrush(style.box_fill_alpha > 0.0 ? QBrush(fill) : QBrush(Qt::NoBrush));
+      painter.setBrush(Qt::NoBrush);
       painter.drawPolygon(transform.map(boxPolygon(image)));
     }
   }
 
   if (style.draw_label) {
-    for (const auto& a : annotations) {
-      if (!valid(a)) continue;
-      const auto image = object_access::imageView(*a.observation);
+    QFont font = painter.font();
+    font.setPixelSize(std::max(6, style.font_pixel_size));
+    font.setBold(true);
+    painter.setFont(font);
+    // place the highlighted label first so that it keeps its preferred position, then draw it last (on top)
+    std::vector<QRectF> placed;
+    std::vector<QRectF> rects(items.size());
+    for (size_t k = items.size(); k-- > 0;) {
+      const auto* a = items[k];
+      const auto image = view(a);
+      const QSizeF size = labelSize(a->label, font);
+      if (size.isEmpty()) continue;
       const QRectF anchor = sourceToTarget(image, target).map(boxPolygon(image)).boundingRect();
-      paintLabel(painter, anchor, target, a.label, a.color, style, a.stale ? style.stale_opacity : 1.0);
+      rects[k] = placeLabel(anchor, visible, size, placed);
+      placed.push_back(rects[k]);
+    }
+    for (size_t k = 0; k < items.size(); ++k) {
+      const auto* a = items[k];
+      if (rects[k].isEmpty()) continue;
+      paintLabel(painter, rects[k], a->label, a->color, style, a->stale && !a->highlighted ? style.stale_opacity : 1.0);
     }
   }
 
   painter.restore();
+}
+
+int annotationAt(const QRectF& target, const std::vector<ImageObservationAnnotation>& annotations,
+                 const QPointF& point) {
+  int best = -1;
+  double best_area = std::numeric_limits<double>::infinity();
+  for (size_t i = 0; i < annotations.size(); ++i) {
+    if (!annotations[i].observation) continue;
+    try {
+      const auto image = object_access::imageView(*annotations[i].observation);
+      const QPolygonF box = sourceToTarget(image, target).map(boxPolygon(image));
+      const QRectF bounds = box.boundingRect();
+      const double area = bounds.width() * bounds.height();
+      if (area < best_area && box.containsPoint(point, Qt::OddEvenFill)) {
+        best = static_cast<int>(i);
+        best_area = area;
+      }
+    } catch (const std::exception&) {
+    }
+  }
+  return best;
 }
 
 QString classificationName(uint8_t type) {
@@ -342,7 +397,16 @@ QString objectClassName(const perception_msgs::msg::ObjectState& state) {
 
 QColor defaultObjectColor(const perception_msgs::msg::ObjectState& state) {
   if (object_access::isTrafficSignClass(object_access::bestClass(state))) return QColor(255, 80, 80);
-  if (object_access::isTrafficLightClass(object_access::bestClass(state))) return QColor(255, 190, 0);
+  if (object_access::isTrafficLightClass(object_access::bestClass(state))) {
+    switch (object_access::trafficLightColor(object_access::bestClass(state))) {
+      case 1: return QColor(255, 40, 40);    // red
+      case 2: return QColor(255, 130, 0);    // red-yellow
+      case 3: return QColor(255, 220, 0);    // yellow
+      case 4: return QColor(40, 220, 70);    // green
+      case 255: return QColor(90, 90, 90);   // off
+      default: return QColor(255, 190, 0);   // unknown state
+    }
+  }
   return defaultClassificationColor(perception_msgs::object_access::getClassWithHighestProbability(state).type);
 }
 

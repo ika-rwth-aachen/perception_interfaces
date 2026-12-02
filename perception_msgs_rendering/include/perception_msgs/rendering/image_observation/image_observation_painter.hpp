@@ -10,6 +10,7 @@
 #include <QColor>
 #include <QImage>
 #include <QPainter>
+#include <QPointF>
 #include <QRectF>
 #include <QString>
 
@@ -27,7 +28,6 @@ enum class MaskMode : uint8_t { Filled = 0, Contour = 1, FilledAndContour = 2 };
 struct ImageObservationStyle {
   bool draw_box = true;
   double box_line_width = 2.0;
-  double box_fill_alpha = 0.0;
 
   bool draw_mask = true;
   MaskMode mask_mode = MaskMode::FilledAndContour;
@@ -42,6 +42,7 @@ struct ImageObservationStyle {
   double label_background_alpha = 0.75;
 
   double stale_opacity = 0.45;  ///< opacity multiplier for stale annotations
+  double highlight_line_scale = 2.0;  ///< line width multiplier for the highlighted annotation
 };
 
 /** @brief One image observation to draw, with its precomputed appearance. */
@@ -49,7 +50,9 @@ struct ImageObservationAnnotation {
   const perception_msgs::msg::ObjectWithObservation* observation = nullptr;
   QColor color;
   QString label;
-  bool stale = false;  ///< drawn dashed and faded, e.g. when its stamp does not match the canvas image
+  QString details;          ///< multi-line description, e.g. for tooltips
+  bool stale = false;        ///< drawn dashed and faded, e.g. when its stamp does not match the canvas image
+  bool highlighted = false;  ///< drawn on top with thicker lines, e.g. when hovered
 };
 
 /**
@@ -64,11 +67,21 @@ QImage toQImage(const sensor_msgs::msg::Image& image, std::string* error = nullp
  * @brief Paint annotations into @p target.
  *
  * Image observation geometry is defined in source image pixels (image_width x image_height); each annotation
- * is scaled from its own source size onto @p target, so the canvas may have any resolution.
+ * is scaled from its own source size onto @p target, so the canvas may have any resolution. Drawing is clipped
+ * to @p target and the painter's current clip; labels are placed inside that visible area without overlapping.
  */
 void paintImageObservation(QPainter& painter, const QRectF& target,
                            const std::vector<ImageObservationAnnotation>& annotations,
                            const ImageObservationStyle& style);
+
+/**
+ * @brief Index of the annotation whose box contains @p point, or -1.
+ *
+ * @p point and @p target are in canvas coordinates as passed to paintImageObservation. If several boxes contain
+ * the point, the smallest one is returned, so that nested objects remain selectable.
+ */
+int annotationAt(const QRectF& target, const std::vector<ImageObservationAnnotation>& annotations,
+                 const QPointF& point);
 
 /** @brief Human-readable name of an ObjectClassification type. */
 QString classificationName(uint8_t type);
@@ -79,7 +92,7 @@ QColor defaultClassificationColor(uint8_t type);
 /** @brief Object class label, including traffic-sign type or traffic-light state. */
 QString objectClassName(const perception_msgs::msg::ObjectState& state);
 
-/** @brief Class color for road users, traffic signs and traffic lights. */
+/** @brief Class color for road users and traffic signs; traffic lights are colored by their light state. */
 QColor defaultObjectColor(const perception_msgs::msg::ObjectState& state);
 
 /** @brief Stable, well-separated color for an integer key such as an object or sensor ID. */
