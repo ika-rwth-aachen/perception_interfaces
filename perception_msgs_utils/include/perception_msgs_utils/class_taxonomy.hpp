@@ -29,8 +29,6 @@ inline std::string taxonomyLabel(const uint8_t id) {
   switch (id) {
     case ObjectClassification::TRAFFIC_LIGHT:
       return "traffic_light";
-    case ObjectClassification::TRAFFIC_LIGHT_UNKNOWN:
-      return "traffic_light_unknown";
     case ObjectClassification::TRAFFIC_LIGHT_OFF:
       return "traffic_light_off";
     case ObjectClassification::TRAFFIC_LIGHT_RED:
@@ -57,8 +55,6 @@ inline std::string taxonomyLabel(const uint8_t id) {
       return "traffic_light_red_up_right";
     case ObjectClassification::TRAFFIC_SIGN:
       return "traffic_sign";
-    case ObjectClassification::TRAFFIC_SIGN_UNKNOWN:
-      return "traffic_sign_unknown";
     case ObjectClassification::TRAFFIC_SIGN_STOP:
       return "traffic_sign_stop";
     case ObjectClassification::TRAFFIC_SIGN_GIVE_WAY:
@@ -154,7 +150,7 @@ inline std::string taxonomyLabel(const uint8_t id) {
  * @brief Get the traffic-light classification type of a traffic-light classifier label.
  *
  * @param label classifier label, e.g. "red" or "left,red,straight"
- * @return uint8_t ObjectClassification type, TRAFFIC_LIGHT_UNKNOWN for unknown labels
+ * @return uint8_t ObjectClassification type, TRAFFIC_LIGHT for unknown labels
  */
 inline uint8_t trafficLightClass(const std::string& label) {
   if (label == "green") return ObjectClassification::TRAFFIC_LIGHT_GREEN;
@@ -163,14 +159,13 @@ inline uint8_t trafficLightClass(const std::string& label) {
   if (label == "red") return ObjectClassification::TRAFFIC_LIGHT_RED;
   if (label == "red,right") return ObjectClassification::TRAFFIC_LIGHT_RED_RIGHT;
   if (label == "red,straight") return ObjectClassification::TRAFFIC_LIGHT_RED_STRAIGHT;
-  if (label == "unknown") return ObjectClassification::TRAFFIC_LIGHT_UNKNOWN;
   if (label == "yellow") return ObjectClassification::TRAFFIC_LIGHT_YELLOW;
   if (label == "red,up_left") return ObjectClassification::TRAFFIC_LIGHT_RED_UP_LEFT;
   if (label == "red,right,straight") return ObjectClassification::TRAFFIC_LIGHT_RED_RIGHT_STRAIGHT;
   if (label == "red,up_right") return ObjectClassification::TRAFFIC_LIGHT_RED_UP_RIGHT;
   if (label == "off") return ObjectClassification::TRAFFIC_LIGHT_OFF;
   if (label == "red,yellow") return ObjectClassification::TRAFFIC_LIGHT_RED_YELLOW;
-  return ObjectClassification::TRAFFIC_LIGHT_UNKNOWN;
+  return ObjectClassification::TRAFFIC_LIGHT;
 }
 
 /**

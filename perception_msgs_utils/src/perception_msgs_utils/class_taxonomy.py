@@ -11,7 +11,6 @@ from perception_msgs.msg import ObjectClassification
 
 LABELS = {
     ObjectClassification.TRAFFIC_LIGHT: "traffic_light",
-    ObjectClassification.TRAFFIC_LIGHT_UNKNOWN: "traffic_light_unknown",
     ObjectClassification.TRAFFIC_LIGHT_OFF: "traffic_light_off",
     ObjectClassification.TRAFFIC_LIGHT_RED: "traffic_light_red",
     ObjectClassification.TRAFFIC_LIGHT_YELLOW: "traffic_light_yellow",
@@ -25,7 +24,6 @@ LABELS = {
     ObjectClassification.TRAFFIC_LIGHT_RED_RIGHT_STRAIGHT: "traffic_light_red_right_straight",
     ObjectClassification.TRAFFIC_LIGHT_RED_UP_RIGHT: "traffic_light_red_up_right",
     ObjectClassification.TRAFFIC_SIGN: "traffic_sign",
-    ObjectClassification.TRAFFIC_SIGN_UNKNOWN: "traffic_sign_unknown",
     ObjectClassification.TRAFFIC_SIGN_STOP: "traffic_sign_stop",
     ObjectClassification.TRAFFIC_SIGN_GIVE_WAY: "traffic_sign_give_way",
     ObjectClassification.TRAFFIC_SIGN_PRIORITY_ROAD: "traffic_sign_priority_road",
@@ -79,7 +77,6 @@ LIGHT_LABELS = {
     "red": ObjectClassification.TRAFFIC_LIGHT_RED,
     "red,right": ObjectClassification.TRAFFIC_LIGHT_RED_RIGHT,
     "red,straight": ObjectClassification.TRAFFIC_LIGHT_RED_STRAIGHT,
-    "unknown": ObjectClassification.TRAFFIC_LIGHT_UNKNOWN,
     "yellow": ObjectClassification.TRAFFIC_LIGHT_YELLOW,
     "red,up_left": ObjectClassification.TRAFFIC_LIGHT_RED_UP_LEFT,
     "red,right,straight": ObjectClassification.TRAFFIC_LIGHT_RED_RIGHT_STRAIGHT,
@@ -95,8 +92,8 @@ def taxonomy_label(class_id: int) -> str:
 
 
 def traffic_light_class(label: str) -> int:
-    """Get the traffic-light class of a classifier label such as "red" or "left,red,straight"."""
-    return LIGHT_LABELS.get(label, ObjectClassification.TRAFFIC_LIGHT_UNKNOWN)
+    """Get the traffic-light class of a classifier label such as "red", TRAFFIC_LIGHT for unknown labels."""
+    return LIGHT_LABELS.get(label, ObjectClassification.TRAFFIC_LIGHT)
 
 
 def traffic_light_color(class_id: int) -> int:
