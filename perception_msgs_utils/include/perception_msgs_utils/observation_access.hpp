@@ -36,7 +36,7 @@ inline bool isMetricModel(const uint8_t id) {
 }
 
 /**
- * @brief Check a BOX2D state for consistent dimensions, acquisition header, box, source image and ROI.
+ * @brief Check a BOX2D state for consistent dimensions, acquisition header, box and source image size.
  *
  * @param state
  * @throws std::invalid_argument if the state is not a valid BOX2D state
@@ -45,41 +45,53 @@ inline void sanityCheckBox2D(const ObjectState& state) {
   if (state.model_id != BOX2D::MODEL_ID || state.continuous_state.size() != BOX2D::CONTINUOUS_STATE_SIZE ||
       state.discrete_state.size() != BOX2D::DISCRETE_STATE_SIZE || state.header.frame_id.empty() ||
       state.header.stamp.sec < 0 || state.header.stamp.nanosec >= 1000000000u || state.sensor_id.size() != 1)
-    throw std::invalid_argument("BOX2D requires five coordinates, six image dimensions and one acquisition sensor");
+    throw std::invalid_argument("BOX2D requires five coordinates, two image dimensions and one acquisition sensor");
   const auto& c = state.continuous_state;
   const auto& d = state.discrete_state;
   if (!std::all_of(c.begin(), c.end(), [](const double x) { return std::isfinite(x); }) || c[BOX2D::WIDTH] <= 0 ||
       c[BOX2D::HEIGHT] <= 0 || d[BOX2D::IMAGE_WIDTH] <= 0 || d[BOX2D::IMAGE_HEIGHT] <= 0 ||
-      d[BOX2D::IMAGE_WIDTH] > UINT32_MAX || d[BOX2D::IMAGE_HEIGHT] > UINT32_MAX || d[BOX2D::ROI_X] < 0 ||
-      d[BOX2D::ROI_Y] < 0 || d[BOX2D::ROI_WIDTH] < 0 || d[BOX2D::ROI_HEIGHT] < 0 ||
-      d[BOX2D::ROI_X] > d[BOX2D::IMAGE_WIDTH] || d[BOX2D::ROI_Y] > d[BOX2D::IMAGE_HEIGHT] ||
-      d[BOX2D::ROI_WIDTH] > d[BOX2D::IMAGE_WIDTH] - d[BOX2D::ROI_X] ||
-      d[BOX2D::ROI_HEIGHT] > d[BOX2D::IMAGE_HEIGHT] - d[BOX2D::ROI_Y])
-    throw std::invalid_argument("Invalid BOX2D box, source dimensions or ROI");
+      d[BOX2D::IMAGE_WIDTH] > UINT32_MAX || d[BOX2D::IMAGE_HEIGHT] > UINT32_MAX)
+    throw std::invalid_argument("Invalid BOX2D box or source dimensions");
   if (!state.continuous_state_covariance.empty() &&
       state.continuous_state_covariance.size() != size_t(BOX2D::CONTINUOUS_STATE_SIZE) * BOX2D::CONTINUOUS_STATE_SIZE)
     throw std::invalid_argument("BOX2D covariance must be empty or 5x5");
 }
 
 /**
- * @brief Check an image payload of an image observation against its BOX2D state.
+ * @brief Check the ROI of an image observation against the source image size of its BOX2D state.
+ *
+ * @param roi
+ * @param state valid BOX2D state of the observed object
+ * @throws std::invalid_argument if the ROI exceeds the source image or requests rectification
+ */
+inline void sanityCheckObservationRoi(const sensor_msgs::msg::RegionOfInterest& roi, const ObjectState& state) {
+  const auto& d = state.discrete_state;
+  if (roi.do_rectify || uint64_t(roi.x_offset) + roi.width > uint64_t(d[BOX2D::IMAGE_WIDTH]) ||
+      uint64_t(roi.y_offset) + roi.height > uint64_t(d[BOX2D::IMAGE_HEIGHT]))
+    throw std::invalid_argument("Observation ROI exceeds the source image or requests rectification");
+}
+
+/**
+ * @brief Check an image payload of an image observation against its ROI and BOX2D state.
  *
  * An absent payload has no data and zero dimensions and stride.
  *
  * @param pixels crop or mask
+ * @param roi region of the source image covered by the payload
  * @param state BOX2D state of the observed object
  * @param mask whether the payload is an instance mask, which must be mono8
  * @throws std::invalid_argument if the payload is invalid
  */
-inline void sanityCheckObservationImage(const sensor_msgs::msg::Image& pixels, const ObjectState& state,
+inline void sanityCheckObservationImage(const sensor_msgs::msg::Image& pixels,
+                                        const sensor_msgs::msg::RegionOfInterest& roi, const ObjectState& state,
                                         const bool mask) {
   if (pixels.data.empty()) {
     if (pixels.width || pixels.height || pixels.step)
       throw std::invalid_argument("Absent image payload must have zero dimensions and stride");
     return;
   }
-  if (pixels.header != state.header || !pixels.width || !pixels.height || !state.discrete_state[BOX2D::ROI_WIDTH] ||
-      !state.discrete_state[BOX2D::ROI_HEIGHT] || uint64_t(pixels.step) * pixels.height != pixels.data.size() ||
+  if (pixels.header != state.header || !pixels.width || !pixels.height || !roi.width || !roi.height ||
+      uint64_t(pixels.step) * pixels.height != pixels.data.size() ||
       pixels.is_bigendian > 1)
     throw std::invalid_argument("Invalid observation image header, ROI or storage");
   const auto channels = sensor_msgs::image_encodings::numChannels(pixels.encoding);
@@ -112,8 +124,10 @@ inline void sanityCheckObjectObservation(const ObjectWithObservation& entry) {
     throw std::invalid_argument("Exactly one image or point cloud observation is required");
   if (!observation.image.empty()) {
     sanityCheckBox2D(state);
-    sanityCheckObservationImage(observation.image.front().crop, state, false);
-    sanityCheckObservationImage(observation.image.front().mask, state, true);
+    const auto& image = observation.image.front();
+    sanityCheckObservationRoi(image.roi, state);
+    sanityCheckObservationImage(image.crop, image.roi, state, false);
+    sanityCheckObservationImage(image.mask, image.roi, state, true);
     return;
   }
   if (!isMetricModel(state.model_id) ||
@@ -172,17 +186,12 @@ inline ImageObservationView imageView(const ObjectWithObservation& entry) {
   box.center.theta = c[BOX2D::ROTATION];
   box.size_x = c[BOX2D::WIDTH];
   box.size_y = c[BOX2D::HEIGHT];
-  sensor_msgs::msg::RegionOfInterest roi;
-  roi.x_offset = d[BOX2D::ROI_X];
-  roi.y_offset = d[BOX2D::ROI_Y];
-  roi.width = d[BOX2D::ROI_WIDTH];
-  roi.height = d[BOX2D::ROI_HEIGHT];
   return {state.header,
           state.sensor_id.front(),
           static_cast<uint32_t>(d[BOX2D::IMAGE_WIDTH]),
           static_cast<uint32_t>(d[BOX2D::IMAGE_HEIGHT]),
           box,
-          roi,
+          pixels.roi,
           pixels.crop,
           pixels.mask};
 }

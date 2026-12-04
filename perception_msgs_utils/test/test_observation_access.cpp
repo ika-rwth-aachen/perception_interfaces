@@ -16,8 +16,13 @@ ObjectWithObservation imageObject() {
   state.header.frame_id = "camera_optical";
   state.sensor_id = {11};
   state.continuous_state = {320, 200, 60, 180, 0};
-  state.discrete_state = {640, 480, 290, 110, 60, 180};
+  state.discrete_state = {640, 480};
   entry.observation.image.emplace_back();
+  auto& roi = entry.observation.image.front().roi;
+  roi.x_offset = 290;
+  roi.y_offset = 110;
+  roi.width = 60;
+  roi.height = 180;
   auto& crop = entry.observation.image.front().crop;
   crop.header = state.header;
   crop.width = 30;
@@ -50,6 +55,12 @@ TEST(Observation, RejectsDimensionalMismatchAndMalformedStorage) {
   EXPECT_THROW(sanityCheckObjectObservation(input), std::invalid_argument);
   input = imageObject();
   input.object.state.sensor_id.push_back(12);
+  EXPECT_THROW(sanityCheckObjectObservation(input), std::invalid_argument);
+  input = imageObject();
+  input.observation.image.front().roi.x_offset = 1000;
+  EXPECT_THROW(sanityCheckObjectObservation(input), std::invalid_argument);
+  input = imageObject();
+  input.observation.image.front().roi.width = 0;
   EXPECT_THROW(sanityCheckObjectObservation(input), std::invalid_argument);
 }
 

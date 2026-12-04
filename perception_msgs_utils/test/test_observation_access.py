@@ -34,8 +34,10 @@ def image_object():
     state.header.stamp.sec = 5
     state.sensor_id = [11]
     state.continuous_state = [320.0, 200.0, 60.0, 180.0, 0.0]
-    state.discrete_state = [640, 480, 290, 110, 60, 180]
+    state.discrete_state = [640, 480]
     entry.observation.image = [ImageObservation()]
+    roi = entry.observation.image[0].roi
+    roi.x_offset, roi.y_offset, roi.width, roi.height = 290, 110, 60, 180
     pixels = entry.observation.image[0].crop
     pixels.header = copy.deepcopy(state.header)
     pixels.width, pixels.height, pixels.step, pixels.encoding = 30, 90, 90, "bgr8"
@@ -46,7 +48,8 @@ def image_object():
 def test_resized_payload_preserves_original_pixel_geometry():
     entry = image_object()
     sanity_check_object_observation(entry)
-    assert list(entry.object.state.discrete_state[4:]) == [60, 180]
+    roi = entry.observation.image[0].roi
+    assert (roi.width, roi.height) == (60, 180)
     assert entry.observation.image[0].crop.width == 30
     assert entry.object.id > 2**32
 
@@ -57,7 +60,10 @@ def test_resized_payload_preserves_original_pixel_geometry():
         lambda e: setattr(e.object, "existence_probability", math.nan),
         lambda e: setattr(e.object.state, "model_id", HEXAMOTION.MODEL_ID),
         lambda e: setattr(e.object.state, "sensor_id", [11, 12]),
-        lambda e: e.object.state.discrete_state.__setitem__(2, 1000),
+        lambda e: setattr(e.observation.image[0].roi, "x_offset", 1000),
+        lambda e: setattr(e.observation.image[0].roi, "width", 0),
+        lambda e: setattr(e.observation.image[0].roi, "do_rectify", True),
+        lambda e: e.object.state.discrete_state.__setitem__(0, 0),
         lambda e: e.object.state.continuous_state.__setitem__(2, math.nan),
         lambda e: setattr(e.observation.image[0].crop, "step", 89),
         lambda e: setattr(e.observation.image[0].crop.header, "frame_id", "other_camera"),

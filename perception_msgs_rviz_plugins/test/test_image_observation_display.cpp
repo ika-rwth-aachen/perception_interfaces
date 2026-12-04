@@ -39,7 +39,7 @@ class ImageObservationDisplayTest : public ::testing::Test {
     object.object.state.header.stamp.sec = 10;
     object.object.state.sensor_id = {sensor};
     object.object.state.continuous_state = {0, 0, 10, 10, 0};
-    object.object.state.discrete_state = {80, 60, 0, 0, 0, 0};
+    object.object.state.discrete_state = {80, 60};
     object.observation.image.emplace_back();
     return object;
   }
@@ -367,7 +367,7 @@ TEST(ImageObservationRendering, HitTestingPrefersTheSmallestBox) {
     object.object.state.header.frame_id = "left";
     object.object.state.sensor_id = {1};
     object.object.state.continuous_state = {40, 30, size, size, 0};
-    object.object.state.discrete_state = {80, 60, 0, 0, 0, 0};
+    object.object.state.discrete_state = {80, 60};
     object.observation.image.emplace_back();
     return object;
   };

@@ -18,17 +18,17 @@ METRIC_MODEL_IDS = (EGO_MODEL_ID, EGORWS_MODEL_ID, ISCACTR_MODEL_ID, HEXAMOTION_
 
 
 def sanity_check_box2d(state):
-    """Check a BOX2D state for consistent dimensions, acquisition header, box, source image and ROI."""
+    """Check a BOX2D state for consistent dimensions, acquisition header, box and source image size."""
     if (
         state.model_id != BOX2D.MODEL_ID
         or len(state.continuous_state) != 5
-        or len(state.discrete_state) != 6
+        or len(state.discrete_state) != 2
         or not state.header.frame_id
         or state.header.stamp.sec < 0
         or state.header.stamp.nanosec >= 1000000000
         or len(state.sensor_id) != 1
     ):
-        raise ValueError("BOX2D needs one acquisition sensor, five coordinates and six dimensions")
+        raise ValueError("BOX2D needs one acquisition sensor, five coordinates and two dimensions")
     c, d = state.continuous_state, state.discrete_state
     if (
         not all(math.isfinite(v) for v in c)
@@ -36,16 +36,20 @@ def sanity_check_box2d(state):
         or c[3] <= 0
         or not 0 < d[0] <= 0xFFFFFFFF
         or not 0 < d[1] <= 0xFFFFFFFF
-        or min(d[2:]) < 0
-        or d[2] + d[4] > d[0]
-        or d[3] + d[5] > d[1]
         or len(state.continuous_state_covariance) not in (0, 25)
     ):
         raise ValueError("Invalid BOX2D geometry or covariance")
 
 
-def _check_pixels(pixels, state, mask):
-    """Check an image payload against its BOX2D state; an absent payload has zero dimensions and stride."""
+def _check_roi(roi, state):
+    """Check the ROI of an image observation against the source image size of its BOX2D state."""
+    d = state.discrete_state
+    if roi.do_rectify or roi.x_offset + roi.width > d[0] or roi.y_offset + roi.height > d[1]:
+        raise ValueError("Observation ROI exceeds the source image or requests rectification")
+
+
+def _check_pixels(pixels, roi, state, mask):
+    """Check an image payload against its ROI and BOX2D state; an absent payload has zero dimensions and stride."""
     if not pixels.data:
         if pixels.width or pixels.height or pixels.step:
             raise ValueError("Absent image must have zero dimensions and stride")
@@ -54,8 +58,8 @@ def _check_pixels(pixels, state, mask):
         pixels.header != state.header
         or not pixels.width
         or not pixels.height
-        or not state.discrete_state[4]
-        or not state.discrete_state[5]
+        or not roi.width
+        or not roi.height
         or pixels.step * pixels.height != len(pixels.data)
         or pixels.is_bigendian not in (0, 1)
     ):
@@ -109,8 +113,10 @@ def sanity_check_object_observation(entry):
         raise ValueError("Exactly one image or point cloud observation is required")
     if observation.image:
         sanity_check_box2d(state)
-        _check_pixels(observation.image[0].crop, state, False)
-        _check_pixels(observation.image[0].mask, state, True)
+        image = observation.image[0]
+        _check_roi(image.roi, state)
+        _check_pixels(image.crop, image.roi, state, False)
+        _check_pixels(image.mask, image.roi, state, True)
         return
     if (
         state.model_id not in METRIC_MODEL_IDS
