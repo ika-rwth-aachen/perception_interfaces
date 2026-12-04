@@ -54,7 +54,29 @@ The [ObjectList.msg](perception_msgs/msg/ObjectList.msg) contains environment pe
 - **Dynamic State Estimate**: Such as pose, velocity, acceleration, object dimensions.
 - **State Predictions**: Such as future pose, velocity, acceleration, object dimensions.
 
-All other message files contained in [perception_msgs/msg](perception_msgs/msg/) are included by these two top-level message definitions.
+The remaining message files provide shared state models, object data and sensor observations.
+
+## Object Observations
+
+[ObjectListWithObservation.msg](perception_msgs/msg/ObjectListWithObservation.msg) contains [ObjectWithObservation.msg](perception_msgs/msg/ObjectWithObservation.msg) entries, each consisting of one object and exactly one sensor observation, i.e. an image or a point cloud. Geometry and classification belong to the object state; the observation contains the raw sensor data and the metadata needed to decode it. Objects without observations use [ObjectList.msg](perception_msgs/msg/ObjectList.msg).
+
+### Image observations
+
+Image objects use the [BOX2D.msg](perception_msgs/msg/BOX2D.msg) state model (model ID 22), independently of their class. Its continuous state is `[center_x, center_y, width, height, rotation]` in original-image pixels and radians, with `(0, 0)` at the top-left corner of the top-left pixel. Its discrete state is `[image_width, image_height]`. The state header is the acquisition timestamp and optical frame, and `sensor_id` contains exactly one camera ID. The covariance is empty or a flattened 5x5 matrix in continuous-state order.
+
+[ImageObservation.msg](perception_msgs/msg/ImageObservation.msg) contains a crop, an optional mono8 instance mask (0 background, 255 foreground) and the `roi` ([sensor_msgs/RegionOfInterest](https://docs.ros2.org/latest/api/sensor_msgs/msg/RegionOfInterest.html), `do_rectify` false) of the original image that both cover. The ROI lies within the image size of the BOX2D state; crop and mask may be resized independently. A payload pixel edge `x` maps back to the source image at `roi.x_offset + x * roi.width / payload_width`, and analogously for `y`; use `x + 0.5` for pixel centers. Each payload keeps its encoding, dimensions, stride and the acquisition header of the state. An absent payload has zero dimensions and stride. An image observation is only valid for a BOX2D state.
+
+### Point-cloud observations
+
+The `point_cloud` of [Observation.msg](perception_msgs/msg/Observation.msg) is a `sensor_msgs/PointCloud2`, including its field layout, stride, endianness and acquisition header. It is only valid for a metric state model (EGO, EGORWS, ISCACTR or HEXAMOTION) measured by the same sensor at the same time and in the same frame.
+
+### Classification
+
+[ObjectClassification.msg](perception_msgs/msg/ObjectClassification.msg) defines the object classes. IDs 101–140 denote traffic lights: generic (state unknown or unclassified), off, flashing red and yellow, and `TRAFFIC_LIGHT_<COLOR>[_<PICTOGRAM>]` for red, red-yellow, yellow and green with circle, straight, left, right, straight-left, straight-right, bicycle and other pictograms, plus pedestrian and pedestrian-bicycle for red and green. Lamps of different colors lit at the same time map to the most restrictive lamp. IDs 150–193 denote traffic signs: generic (type unknown or unclassified) and the 43 GTSRB sign categories, each annotated with its German StVO sign number; new signs are added with their StVO number. Assigned IDs are never reused. Each classification is an alternative label for the whole object; its probability is independent of the detector's `existence_probability`. Traffic signs and lights use the generic state models together with these classes.
+
+### Utilities and visualization
+
+The C++ and Python utilities in [perception_msgs_utils](perception_msgs_utils/) validate geometry, dimensions, acquisition headers, probabilities and payload layout of observations. In C++, `imageView()` provides a zero-copy view of an image observation and its geometry. The metric TF transforms in [tf2_perception_msgs](tf2_perception_msgs/) reject BOX2D states. The `perception_msgs/ImageObservation` RViz display draws image observations with boxes, masks and labels in a separate panel, on top of the synchronized camera image or, without an image topic, as a mosaic of crops. Hovering an object shows its details; the view zooms and pans with the mouse. The `perception_msgs/TrafficLight` and `perception_msgs/TrafficSign` RViz displays show HEXAMOTION objects with traffic-light and traffic-sign classes.
 
 ## Dynamic States
 
@@ -62,14 +84,14 @@ Both the [EgoData.msg](perception_msgs/msg/EgoData.msg) and the [Objects.msg](pe
 1. may change over time, or 
 2. whose estimate may change over time. 
 
-Of course, different information is available for perceived objects in the environment than for an entity that perceives its own state. That is why the [ObjectState.msg](perception_msgs/msg/ObjectState.msg) can contain different state models referenced by a [model_id](perception_msgs/msg/ObjectState.msg#L14). 
+Of course, different information is available for perceived objects in the environment than for an entity that perceives its own state. That is why the [ObjectState.msg](perception_msgs/msg/ObjectState.msg) can contain different state models referenced by a [model_id](perception_msgs/msg/ObjectState.msg#L9).
 
 ## Dynamic State Models
 
-Anyone can define and add their own state model in a new message file under a new [model_id](perception_msgs/msg/ObjectState.msg#L14). The state model may contain all information relevant in a specific use case. At the moment, the following state models already exist:
+Anyone can define and add their own state model in a new message file under a new [model_id](perception_msgs/msg/ObjectState.msg#L9). The state model may contain all information relevant in a specific use case. At the moment, the following state models already exist:
 
 1. [EGO.msg](perception_msgs/msg/EGO.msg) and [EGORWS.msg](perception_msgs/msg/EGORWS.msg) to be used in [EgoData.msg](perception_msgs/msg/EgoData.msg).
-2. [ISCACTR.msg](perception_msgs/msg/ISCACTR.msg), [HEXAMOTION.msg](perception_msgs/msg/HEXAMOTION.msg) and [TRAFFICLIGHT.msg](perception_msgs/msg/TRAFFICLIGHT.msg) to be used for [Objects.msg](perception_msgs/msg/Object.msg) in [ObjectList.msg](perception_msgs/msg/ObjectList.msg).
+2. [ISCACTR.msg](perception_msgs/msg/ISCACTR.msg), [HEXAMOTION.msg](perception_msgs/msg/HEXAMOTION.msg) and [BOX2D.msg](perception_msgs/msg/BOX2D.msg) to be used for [Objects.msg](perception_msgs/msg/Object.msg) in [ObjectList.msg](perception_msgs/msg/ObjectList.msg).
 
 A state model typically includes two types of state vectors: 
 

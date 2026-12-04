@@ -19,6 +19,7 @@
 #include <perception_msgs/msg/object.hpp>
 #include <perception_msgs/msg/object_classification.hpp>
 #include <perception_msgs/msg/object_list.hpp>
+#include <perception_msgs/msg/object_list_with_observation.hpp>
 #include <perception_msgs/msg/object_reference_point.hpp>
 #include <perception_msgs/msg/object_state.hpp>
 
@@ -27,7 +28,7 @@
 #include <perception_msgs/msg/egorws.hpp>
 #include <perception_msgs/msg/iscactr.hpp>
 #include <perception_msgs/msg/hexamotion.hpp>
-#include <perception_msgs/msg/trafficlight.hpp>
+#include <perception_msgs/msg/box2_d.hpp>
 
 namespace perception_msgs {
     namespace gm = geometry_msgs::msg;
@@ -43,3 +44,6 @@ namespace perception_msgs {
 #include <perception_msgs_utils/state_index.hpp>
 #include <perception_msgs_utils/state_setters.hpp>
 #include <perception_msgs_utils/utils.hpp>
+
+// Observation access builds on the state access functions above
+#include <perception_msgs_utils/observation_access.hpp>
