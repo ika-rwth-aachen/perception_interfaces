@@ -68,11 +68,11 @@ TEST(Observation, CloudRequiresMetricGeometryAndValidFieldLayout) {
   auto input = imageObject();
   input.observation.image.clear();
   input.observation.point_cloud.emplace_back();
-  input.observation.point_cloud.front().points.header = input.object.state.header;
+  input.observation.point_cloud.front().header = input.object.state.header;
   EXPECT_THROW(sanityCheckObjectObservation(input), std::invalid_argument);
   initializeState(input.object, HEXAMOTION::MODEL_ID, CONTINUOUS_STATE_UNAVAILABLE);
   EXPECT_NO_THROW(sanityCheckObjectObservation(input));
-  auto& cloud = input.observation.point_cloud.front().points;
+  auto& cloud = input.observation.point_cloud.front();
   cloud.width = 1;
   cloud.height = 1;
   cloud.point_step = 12;

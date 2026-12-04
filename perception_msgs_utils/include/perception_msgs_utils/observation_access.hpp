@@ -136,7 +136,7 @@ inline void sanityCheckObjectObservation(const ObjectWithObservation& entry) {
       state.header.frame_id.empty() || state.header.stamp.sec < 0 || state.header.stamp.nanosec >= 1000000000u)
     throw std::invalid_argument("Point observations require a metric state and one acquisition sensor");
   sanityCheckFullState(state);
-  const auto& points = observation.point_cloud.front().points;
+  const auto& points = observation.point_cloud.front();
   if (points.header != state.header || uint64_t(points.row_step) * points.height != points.data.size() ||
       points.row_step < uint64_t(points.point_step) * points.width ||
       (points.width && (!points.point_step || !points.height || points.fields.empty())))

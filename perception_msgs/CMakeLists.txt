@@ -22,7 +22,6 @@ set(msg_files
     "msg/ObjectState.msg"
     "msg/ObjectStatePrediction.msg"
     "msg/ImageObservation.msg"
-    "msg/PointCloudObservation.msg"
     "msg/Observation.msg"
     "msg/ObjectWithObservation.msg"
     "msg/ObjectListWithObservation.msg"

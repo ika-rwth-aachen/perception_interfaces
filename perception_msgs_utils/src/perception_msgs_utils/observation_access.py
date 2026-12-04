@@ -130,7 +130,7 @@ def sanity_check_object_observation(entry):
         raise ValueError("Point observations require a metric state and one acquisition sensor")
     if len(state.continuous_state_covariance) not in (0, len(state.continuous_state) ** 2):
         raise ValueError("Invalid metric covariance size")
-    points = observation.point_cloud[0].points
+    points = observation.point_cloud[0]
     if (
         points.header != state.header
         or points.row_step * points.height != len(points.data)

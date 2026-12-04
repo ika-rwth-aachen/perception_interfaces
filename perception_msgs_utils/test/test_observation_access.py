@@ -13,8 +13,8 @@ from perception_msgs.msg import (
     ImageObservation,
     ObjectClassification,
     ObjectWithObservation,
-    PointCloudObservation,
 )
+from sensor_msgs.msg import PointCloud2
 from perception_msgs_utils import (
     best_class,
     initialize_state,
@@ -67,7 +67,7 @@ def test_resized_payload_preserves_original_pixel_geometry():
         lambda e: e.object.state.continuous_state.__setitem__(2, math.nan),
         lambda e: setattr(e.observation.image[0].crop, "step", 89),
         lambda e: setattr(e.observation.image[0].crop.header, "frame_id", "other_camera"),
-        lambda e: setattr(e.observation, "point_cloud", [PointCloudObservation()]),
+        lambda e: setattr(e.observation, "point_cloud", [PointCloud2()]),
         lambda e: setattr(e.observation, "image", []),
     ],
 )
@@ -81,8 +81,8 @@ def test_rejects_invalid_observation(change):
 def test_cloud_requires_metric_state_and_valid_fields():
     entry = image_object()
     entry.observation.image = []
-    entry.observation.point_cloud = [PointCloudObservation()]
-    points = entry.observation.point_cloud[0].points
+    entry.observation.point_cloud = [PointCloud2()]
+    points = entry.observation.point_cloud[0]
     points.header = copy.deepcopy(entry.object.state.header)
     with pytest.raises(ValueError):
         sanity_check_object_observation(entry)

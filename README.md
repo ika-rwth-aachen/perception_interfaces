@@ -68,7 +68,7 @@ Image objects use the [BOX2D.msg](perception_msgs/msg/BOX2D.msg) state model (mo
 
 ### Point-cloud observations
 
-[PointCloudObservation.msg](perception_msgs/msg/PointCloudObservation.msg) contains a `sensor_msgs/PointCloud2`, including its field layout, stride, endianness and acquisition header. It is only valid for a metric state model (EGO, EGORWS, ISCACTR or HEXAMOTION) measured by the same sensor at the same time and in the same frame.
+The `point_cloud` of [Observation.msg](perception_msgs/msg/Observation.msg) is a `sensor_msgs/PointCloud2`, including its field layout, stride, endianness and acquisition header. It is only valid for a metric state model (EGO, EGORWS, ISCACTR or HEXAMOTION) measured by the same sensor at the same time and in the same frame.
 
 ### Classification
 
