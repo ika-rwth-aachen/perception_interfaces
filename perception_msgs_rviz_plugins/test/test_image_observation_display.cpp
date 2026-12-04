@@ -340,11 +340,11 @@ TEST_F(ImageObservationDisplayTest, DetailsDescribeTheObservation) {
 TEST_F(ImageObservationDisplayTest, TaxonomyLabelsAndProbabilitiesAreRendered) {
   auto object = makeObject();
   msg::ObjectClassification classification;
-  classification.type = msg::ObjectClassification::TRAFFIC_LIGHT_RED_RIGHT_STRAIGHT;
+  classification.type = msg::ObjectClassification::TRAFFIC_LIGHT_RED_STRAIGHT_RIGHT;
   classification.probability = .93;
   object.object.state.classifications = {classification};
-  EXPECT_EQ(label(object), "42 traffic_light_red_right_straight 0.93");
-  EXPECT_EQ(rendering::classificationName(classification.type), "traffic_light_red_right_straight");
+  EXPECT_EQ(label(object), "42 traffic_light_red_straight_right 0.93");
+  EXPECT_EQ(rendering::classificationName(classification.type), "traffic_light_red_straight_right");
   receiveObjects({object});
   EXPECT_TRUE(render());
 }

@@ -94,12 +94,23 @@ def test_cloud_requires_metric_state_and_valid_fields():
         sanity_check_object_observation(entry)
 
 
-def test_taxonomy_covers_classifier_compounds_without_color_collapse():
+def test_taxonomy_maps_compound_labels_to_the_red_circle():
     assert traffic_light_class("green") == ObjectClassification.TRAFFIC_LIGHT_GREEN
-    assert traffic_light_class("left,red") != traffic_light_class("red")
-    assert traffic_light_class("red,right,straight") == ObjectClassification.TRAFFIC_LIGHT_RED_RIGHT_STRAIGHT
+    assert traffic_light_class("left,red") == ObjectClassification.TRAFFIC_LIGHT_RED
+    assert traffic_light_class("red,right,straight") == ObjectClassification.TRAFFIC_LIGHT_RED
+    assert traffic_light_class("unknown") == ObjectClassification.TRAFFIC_LIGHT
     assert traffic_light_class("unknown") != traffic_light_class("off")
-    assert traffic_light_color(traffic_light_class("left,red")) == traffic_light_color(traffic_light_class("red"))
+
+
+def test_taxonomy_color_groups_cover_pictograms_and_flashing_lights():
+    c = ObjectClassification
+    assert traffic_light_color(c.TRAFFIC_LIGHT_RED_STRAIGHT_RIGHT) == traffic_light_color(c.TRAFFIC_LIGHT_RED) == 1
+    assert traffic_light_color(c.TRAFFIC_LIGHT_RED_FLASHING) == 1
+    assert traffic_light_color(c.TRAFFIC_LIGHT_RED_YELLOW_BICYCLE) == 2
+    assert traffic_light_color(c.TRAFFIC_LIGHT_YELLOW_FLASHING) == traffic_light_color(c.TRAFFIC_LIGHT_YELLOW_OTHER) == 3
+    assert traffic_light_color(c.TRAFFIC_LIGHT_GREEN_PEDESTRIAN_BICYCLE) == 4
+    assert traffic_light_color(c.TRAFFIC_LIGHT_OFF) == 255
+    assert traffic_light_color(c.TRAFFIC_LIGHT) == traffic_light_color(c.TRAFFIC_SIGN) == 0
 
 
 def test_semantic_classes_are_independent_of_geometry_models():

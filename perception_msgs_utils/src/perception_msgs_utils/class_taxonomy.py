@@ -12,17 +12,44 @@ from perception_msgs.msg import ObjectClassification
 LABELS = {
     ObjectClassification.TRAFFIC_LIGHT: "traffic_light",
     ObjectClassification.TRAFFIC_LIGHT_OFF: "traffic_light_off",
+    ObjectClassification.TRAFFIC_LIGHT_RED_FLASHING: "traffic_light_red_flashing",
+    ObjectClassification.TRAFFIC_LIGHT_YELLOW_FLASHING: "traffic_light_yellow_flashing",
     ObjectClassification.TRAFFIC_LIGHT_RED: "traffic_light_red",
-    ObjectClassification.TRAFFIC_LIGHT_YELLOW: "traffic_light_yellow",
-    ObjectClassification.TRAFFIC_LIGHT_GREEN: "traffic_light_green",
-    ObjectClassification.TRAFFIC_LIGHT_RED_YELLOW: "traffic_light_red_yellow",
-    ObjectClassification.TRAFFIC_LIGHT_LEFT_RED: "traffic_light_left_red",
-    ObjectClassification.TRAFFIC_LIGHT_LEFT_RED_STRAIGHT: "traffic_light_left_red_straight",
-    ObjectClassification.TRAFFIC_LIGHT_RED_RIGHT: "traffic_light_red_right",
     ObjectClassification.TRAFFIC_LIGHT_RED_STRAIGHT: "traffic_light_red_straight",
-    ObjectClassification.TRAFFIC_LIGHT_RED_UP_LEFT: "traffic_light_red_up_left",
-    ObjectClassification.TRAFFIC_LIGHT_RED_RIGHT_STRAIGHT: "traffic_light_red_right_straight",
-    ObjectClassification.TRAFFIC_LIGHT_RED_UP_RIGHT: "traffic_light_red_up_right",
+    ObjectClassification.TRAFFIC_LIGHT_RED_LEFT: "traffic_light_red_left",
+    ObjectClassification.TRAFFIC_LIGHT_RED_RIGHT: "traffic_light_red_right",
+    ObjectClassification.TRAFFIC_LIGHT_RED_STRAIGHT_LEFT: "traffic_light_red_straight_left",
+    ObjectClassification.TRAFFIC_LIGHT_RED_STRAIGHT_RIGHT: "traffic_light_red_straight_right",
+    ObjectClassification.TRAFFIC_LIGHT_RED_PEDESTRIAN: "traffic_light_red_pedestrian",
+    ObjectClassification.TRAFFIC_LIGHT_RED_BICYCLE: "traffic_light_red_bicycle",
+    ObjectClassification.TRAFFIC_LIGHT_RED_PEDESTRIAN_BICYCLE: "traffic_light_red_pedestrian_bicycle",
+    ObjectClassification.TRAFFIC_LIGHT_RED_OTHER: "traffic_light_red_other",
+    ObjectClassification.TRAFFIC_LIGHT_RED_YELLOW: "traffic_light_red_yellow",
+    ObjectClassification.TRAFFIC_LIGHT_RED_YELLOW_STRAIGHT: "traffic_light_red_yellow_straight",
+    ObjectClassification.TRAFFIC_LIGHT_RED_YELLOW_LEFT: "traffic_light_red_yellow_left",
+    ObjectClassification.TRAFFIC_LIGHT_RED_YELLOW_RIGHT: "traffic_light_red_yellow_right",
+    ObjectClassification.TRAFFIC_LIGHT_RED_YELLOW_STRAIGHT_LEFT: "traffic_light_red_yellow_straight_left",
+    ObjectClassification.TRAFFIC_LIGHT_RED_YELLOW_STRAIGHT_RIGHT: "traffic_light_red_yellow_straight_right",
+    ObjectClassification.TRAFFIC_LIGHT_RED_YELLOW_BICYCLE: "traffic_light_red_yellow_bicycle",
+    ObjectClassification.TRAFFIC_LIGHT_RED_YELLOW_OTHER: "traffic_light_red_yellow_other",
+    ObjectClassification.TRAFFIC_LIGHT_YELLOW: "traffic_light_yellow",
+    ObjectClassification.TRAFFIC_LIGHT_YELLOW_STRAIGHT: "traffic_light_yellow_straight",
+    ObjectClassification.TRAFFIC_LIGHT_YELLOW_LEFT: "traffic_light_yellow_left",
+    ObjectClassification.TRAFFIC_LIGHT_YELLOW_RIGHT: "traffic_light_yellow_right",
+    ObjectClassification.TRAFFIC_LIGHT_YELLOW_STRAIGHT_LEFT: "traffic_light_yellow_straight_left",
+    ObjectClassification.TRAFFIC_LIGHT_YELLOW_STRAIGHT_RIGHT: "traffic_light_yellow_straight_right",
+    ObjectClassification.TRAFFIC_LIGHT_YELLOW_BICYCLE: "traffic_light_yellow_bicycle",
+    ObjectClassification.TRAFFIC_LIGHT_YELLOW_OTHER: "traffic_light_yellow_other",
+    ObjectClassification.TRAFFIC_LIGHT_GREEN: "traffic_light_green",
+    ObjectClassification.TRAFFIC_LIGHT_GREEN_STRAIGHT: "traffic_light_green_straight",
+    ObjectClassification.TRAFFIC_LIGHT_GREEN_LEFT: "traffic_light_green_left",
+    ObjectClassification.TRAFFIC_LIGHT_GREEN_RIGHT: "traffic_light_green_right",
+    ObjectClassification.TRAFFIC_LIGHT_GREEN_STRAIGHT_LEFT: "traffic_light_green_straight_left",
+    ObjectClassification.TRAFFIC_LIGHT_GREEN_STRAIGHT_RIGHT: "traffic_light_green_straight_right",
+    ObjectClassification.TRAFFIC_LIGHT_GREEN_PEDESTRIAN: "traffic_light_green_pedestrian",
+    ObjectClassification.TRAFFIC_LIGHT_GREEN_BICYCLE: "traffic_light_green_bicycle",
+    ObjectClassification.TRAFFIC_LIGHT_GREEN_PEDESTRIAN_BICYCLE: "traffic_light_green_pedestrian_bicycle",
+    ObjectClassification.TRAFFIC_LIGHT_GREEN_OTHER: "traffic_light_green_other",
     ObjectClassification.TRAFFIC_SIGN: "traffic_sign",
     ObjectClassification.TRAFFIC_SIGN_STOP: "traffic_sign_stop",
     ObjectClassification.TRAFFIC_SIGN_GIVE_WAY: "traffic_sign_give_way",
@@ -70,19 +97,20 @@ LABELS = {
 }
 
 
+# Compound labels (red circle with green arrows) map to the most restrictive lamp, the red circle.
 LIGHT_LABELS = {
-    "green": ObjectClassification.TRAFFIC_LIGHT_GREEN,
-    "left,red": ObjectClassification.TRAFFIC_LIGHT_LEFT_RED,
-    "left,red,straight": ObjectClassification.TRAFFIC_LIGHT_LEFT_RED_STRAIGHT,
     "red": ObjectClassification.TRAFFIC_LIGHT_RED,
-    "red,right": ObjectClassification.TRAFFIC_LIGHT_RED_RIGHT,
-    "red,straight": ObjectClassification.TRAFFIC_LIGHT_RED_STRAIGHT,
+    "left,red": ObjectClassification.TRAFFIC_LIGHT_RED,
+    "left,red,straight": ObjectClassification.TRAFFIC_LIGHT_RED,
+    "red,right": ObjectClassification.TRAFFIC_LIGHT_RED,
+    "red,straight": ObjectClassification.TRAFFIC_LIGHT_RED,
+    "red,right,straight": ObjectClassification.TRAFFIC_LIGHT_RED,
+    "red,up_left": ObjectClassification.TRAFFIC_LIGHT_RED,
+    "red,up_right": ObjectClassification.TRAFFIC_LIGHT_RED,
     "yellow": ObjectClassification.TRAFFIC_LIGHT_YELLOW,
-    "red,up_left": ObjectClassification.TRAFFIC_LIGHT_RED_UP_LEFT,
-    "red,right,straight": ObjectClassification.TRAFFIC_LIGHT_RED_RIGHT_STRAIGHT,
-    "red,up_right": ObjectClassification.TRAFFIC_LIGHT_RED_UP_RIGHT,
-    "off": ObjectClassification.TRAFFIC_LIGHT_OFF,
     "red,yellow": ObjectClassification.TRAFFIC_LIGHT_RED_YELLOW,
+    "green": ObjectClassification.TRAFFIC_LIGHT_GREEN,
+    "off": ObjectClassification.TRAFFIC_LIGHT_OFF,
 }
 
 
@@ -100,22 +128,20 @@ def traffic_light_color(class_id: int) -> int:
     """
     Get the color group of a traffic-light class.
 
-    All classes with a red light, including those with additional arrows, belong to the red group.
+    Classes with a pictogram and flashing lights belong to the group of their color.
 
     Returns:
         0 unknown, 1 red, 2 red-yellow, 3 yellow, 4 green, 255 off
     """
-    if class_id == ObjectClassification.TRAFFIC_LIGHT_GREEN:
-        return 4
-    if class_id == ObjectClassification.TRAFFIC_LIGHT_YELLOW:
-        return 3
-    if class_id == ObjectClassification.TRAFFIC_LIGHT_RED_YELLOW:
-        return 2
-    if class_id == ObjectClassification.TRAFFIC_LIGHT_OFF:
+    c = ObjectClassification
+    if class_id == c.TRAFFIC_LIGHT_OFF:
         return 255
-    if (
-        class_id == ObjectClassification.TRAFFIC_LIGHT_RED
-        or ObjectClassification.TRAFFIC_LIGHT_LEFT_RED <= class_id <= ObjectClassification.TRAFFIC_LIGHT_RED_UP_RIGHT
-    ):
+    if class_id == c.TRAFFIC_LIGHT_RED_FLASHING or c.TRAFFIC_LIGHT_RED <= class_id <= c.TRAFFIC_LIGHT_RED_OTHER:
         return 1
+    if c.TRAFFIC_LIGHT_RED_YELLOW <= class_id <= c.TRAFFIC_LIGHT_RED_YELLOW_OTHER:
+        return 2
+    if class_id == c.TRAFFIC_LIGHT_YELLOW_FLASHING or c.TRAFFIC_LIGHT_YELLOW <= class_id <= c.TRAFFIC_LIGHT_YELLOW_OTHER:
+        return 3
+    if c.TRAFFIC_LIGHT_GREEN <= class_id <= c.TRAFFIC_LIGHT_GREEN_OTHER:
+        return 4
     return 0

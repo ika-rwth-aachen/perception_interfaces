@@ -72,7 +72,7 @@ The `point_cloud` of [Observation.msg](perception_msgs/msg/Observation.msg) is a
 
 ### Classification
 
-[ObjectClassification.msg](perception_msgs/msg/ObjectClassification.msg) defines the object classes. IDs 101–114 denote traffic lights (generic, unknown, off and the individual light states), IDs 128–172 denote traffic signs (generic, unknown and 43 sign categories). Assigned IDs are never reused. Each classification is an alternative label for the whole object; its probability is independent of the detector's `existence_probability`. Traffic signs and lights use the generic state models together with these classes.
+[ObjectClassification.msg](perception_msgs/msg/ObjectClassification.msg) defines the object classes. IDs 101–140 denote traffic lights: generic (state unknown or unclassified), off, flashing red and yellow, and `TRAFFIC_LIGHT_<COLOR>[_<PICTOGRAM>]` for red, red-yellow, yellow and green with circle, straight, left, right, straight-left, straight-right, bicycle and other pictograms, plus pedestrian and pedestrian-bicycle for red and green. Lamps of different colors lit at the same time map to the most restrictive lamp. IDs 150–193 denote traffic signs: generic (type unknown or unclassified) and the 43 GTSRB sign categories, each annotated with its German StVO sign number; new signs are added with their StVO number. Assigned IDs are never reused. Each classification is an alternative label for the whole object; its probability is independent of the detector's `existence_probability`. Traffic signs and lights use the generic state models together with these classes.
 
 ### Utilities and visualization
 

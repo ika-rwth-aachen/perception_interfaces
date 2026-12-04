@@ -31,28 +31,82 @@ inline std::string taxonomyLabel(const uint8_t id) {
       return "traffic_light";
     case ObjectClassification::TRAFFIC_LIGHT_OFF:
       return "traffic_light_off";
+    case ObjectClassification::TRAFFIC_LIGHT_RED_FLASHING:
+      return "traffic_light_red_flashing";
+    case ObjectClassification::TRAFFIC_LIGHT_YELLOW_FLASHING:
+      return "traffic_light_yellow_flashing";
     case ObjectClassification::TRAFFIC_LIGHT_RED:
       return "traffic_light_red";
-    case ObjectClassification::TRAFFIC_LIGHT_YELLOW:
-      return "traffic_light_yellow";
-    case ObjectClassification::TRAFFIC_LIGHT_GREEN:
-      return "traffic_light_green";
-    case ObjectClassification::TRAFFIC_LIGHT_RED_YELLOW:
-      return "traffic_light_red_yellow";
-    case ObjectClassification::TRAFFIC_LIGHT_LEFT_RED:
-      return "traffic_light_left_red";
-    case ObjectClassification::TRAFFIC_LIGHT_LEFT_RED_STRAIGHT:
-      return "traffic_light_left_red_straight";
-    case ObjectClassification::TRAFFIC_LIGHT_RED_RIGHT:
-      return "traffic_light_red_right";
     case ObjectClassification::TRAFFIC_LIGHT_RED_STRAIGHT:
       return "traffic_light_red_straight";
-    case ObjectClassification::TRAFFIC_LIGHT_RED_UP_LEFT:
-      return "traffic_light_red_up_left";
-    case ObjectClassification::TRAFFIC_LIGHT_RED_RIGHT_STRAIGHT:
-      return "traffic_light_red_right_straight";
-    case ObjectClassification::TRAFFIC_LIGHT_RED_UP_RIGHT:
-      return "traffic_light_red_up_right";
+    case ObjectClassification::TRAFFIC_LIGHT_RED_LEFT:
+      return "traffic_light_red_left";
+    case ObjectClassification::TRAFFIC_LIGHT_RED_RIGHT:
+      return "traffic_light_red_right";
+    case ObjectClassification::TRAFFIC_LIGHT_RED_STRAIGHT_LEFT:
+      return "traffic_light_red_straight_left";
+    case ObjectClassification::TRAFFIC_LIGHT_RED_STRAIGHT_RIGHT:
+      return "traffic_light_red_straight_right";
+    case ObjectClassification::TRAFFIC_LIGHT_RED_PEDESTRIAN:
+      return "traffic_light_red_pedestrian";
+    case ObjectClassification::TRAFFIC_LIGHT_RED_BICYCLE:
+      return "traffic_light_red_bicycle";
+    case ObjectClassification::TRAFFIC_LIGHT_RED_PEDESTRIAN_BICYCLE:
+      return "traffic_light_red_pedestrian_bicycle";
+    case ObjectClassification::TRAFFIC_LIGHT_RED_OTHER:
+      return "traffic_light_red_other";
+    case ObjectClassification::TRAFFIC_LIGHT_RED_YELLOW:
+      return "traffic_light_red_yellow";
+    case ObjectClassification::TRAFFIC_LIGHT_RED_YELLOW_STRAIGHT:
+      return "traffic_light_red_yellow_straight";
+    case ObjectClassification::TRAFFIC_LIGHT_RED_YELLOW_LEFT:
+      return "traffic_light_red_yellow_left";
+    case ObjectClassification::TRAFFIC_LIGHT_RED_YELLOW_RIGHT:
+      return "traffic_light_red_yellow_right";
+    case ObjectClassification::TRAFFIC_LIGHT_RED_YELLOW_STRAIGHT_LEFT:
+      return "traffic_light_red_yellow_straight_left";
+    case ObjectClassification::TRAFFIC_LIGHT_RED_YELLOW_STRAIGHT_RIGHT:
+      return "traffic_light_red_yellow_straight_right";
+    case ObjectClassification::TRAFFIC_LIGHT_RED_YELLOW_BICYCLE:
+      return "traffic_light_red_yellow_bicycle";
+    case ObjectClassification::TRAFFIC_LIGHT_RED_YELLOW_OTHER:
+      return "traffic_light_red_yellow_other";
+    case ObjectClassification::TRAFFIC_LIGHT_YELLOW:
+      return "traffic_light_yellow";
+    case ObjectClassification::TRAFFIC_LIGHT_YELLOW_STRAIGHT:
+      return "traffic_light_yellow_straight";
+    case ObjectClassification::TRAFFIC_LIGHT_YELLOW_LEFT:
+      return "traffic_light_yellow_left";
+    case ObjectClassification::TRAFFIC_LIGHT_YELLOW_RIGHT:
+      return "traffic_light_yellow_right";
+    case ObjectClassification::TRAFFIC_LIGHT_YELLOW_STRAIGHT_LEFT:
+      return "traffic_light_yellow_straight_left";
+    case ObjectClassification::TRAFFIC_LIGHT_YELLOW_STRAIGHT_RIGHT:
+      return "traffic_light_yellow_straight_right";
+    case ObjectClassification::TRAFFIC_LIGHT_YELLOW_BICYCLE:
+      return "traffic_light_yellow_bicycle";
+    case ObjectClassification::TRAFFIC_LIGHT_YELLOW_OTHER:
+      return "traffic_light_yellow_other";
+    case ObjectClassification::TRAFFIC_LIGHT_GREEN:
+      return "traffic_light_green";
+    case ObjectClassification::TRAFFIC_LIGHT_GREEN_STRAIGHT:
+      return "traffic_light_green_straight";
+    case ObjectClassification::TRAFFIC_LIGHT_GREEN_LEFT:
+      return "traffic_light_green_left";
+    case ObjectClassification::TRAFFIC_LIGHT_GREEN_RIGHT:
+      return "traffic_light_green_right";
+    case ObjectClassification::TRAFFIC_LIGHT_GREEN_STRAIGHT_LEFT:
+      return "traffic_light_green_straight_left";
+    case ObjectClassification::TRAFFIC_LIGHT_GREEN_STRAIGHT_RIGHT:
+      return "traffic_light_green_straight_right";
+    case ObjectClassification::TRAFFIC_LIGHT_GREEN_PEDESTRIAN:
+      return "traffic_light_green_pedestrian";
+    case ObjectClassification::TRAFFIC_LIGHT_GREEN_BICYCLE:
+      return "traffic_light_green_bicycle";
+    case ObjectClassification::TRAFFIC_LIGHT_GREEN_PEDESTRIAN_BICYCLE:
+      return "traffic_light_green_pedestrian_bicycle";
+    case ObjectClassification::TRAFFIC_LIGHT_GREEN_OTHER:
+      return "traffic_light_green_other";
     case ObjectClassification::TRAFFIC_SIGN:
       return "traffic_sign";
     case ObjectClassification::TRAFFIC_SIGN_STOP:
@@ -153,18 +207,14 @@ inline std::string taxonomyLabel(const uint8_t id) {
  * @return uint8_t ObjectClassification type, TRAFFIC_LIGHT for unknown labels
  */
 inline uint8_t trafficLightClass(const std::string& label) {
-  if (label == "green") return ObjectClassification::TRAFFIC_LIGHT_GREEN;
-  if (label == "left,red") return ObjectClassification::TRAFFIC_LIGHT_LEFT_RED;
-  if (label == "left,red,straight") return ObjectClassification::TRAFFIC_LIGHT_LEFT_RED_STRAIGHT;
-  if (label == "red") return ObjectClassification::TRAFFIC_LIGHT_RED;
-  if (label == "red,right") return ObjectClassification::TRAFFIC_LIGHT_RED_RIGHT;
-  if (label == "red,straight") return ObjectClassification::TRAFFIC_LIGHT_RED_STRAIGHT;
+  // Compound labels (red circle with green arrows) map to the most restrictive lamp, the red circle.
+  if (label == "red" || label == "left,red" || label == "left,red,straight" || label == "red,right" ||
+      label == "red,straight" || label == "red,right,straight" || label == "red,up_left" || label == "red,up_right")
+    return ObjectClassification::TRAFFIC_LIGHT_RED;
   if (label == "yellow") return ObjectClassification::TRAFFIC_LIGHT_YELLOW;
-  if (label == "red,up_left") return ObjectClassification::TRAFFIC_LIGHT_RED_UP_LEFT;
-  if (label == "red,right,straight") return ObjectClassification::TRAFFIC_LIGHT_RED_RIGHT_STRAIGHT;
-  if (label == "red,up_right") return ObjectClassification::TRAFFIC_LIGHT_RED_UP_RIGHT;
-  if (label == "off") return ObjectClassification::TRAFFIC_LIGHT_OFF;
   if (label == "red,yellow") return ObjectClassification::TRAFFIC_LIGHT_RED_YELLOW;
+  if (label == "green") return ObjectClassification::TRAFFIC_LIGHT_GREEN;
+  if (label == "off") return ObjectClassification::TRAFFIC_LIGHT_OFF;
   return ObjectClassification::TRAFFIC_LIGHT;
 }
 
@@ -175,7 +225,7 @@ inline uint8_t trafficLightClass(const std::string& label) {
  * @return bool
  */
 inline bool isTrafficLightClass(const uint8_t id) {
-  return id >= ObjectClassification::TRAFFIC_LIGHT && id <= ObjectClassification::TRAFFIC_LIGHT_RED_UP_RIGHT;
+  return id >= ObjectClassification::TRAFFIC_LIGHT && id <= ObjectClassification::TRAFFIC_LIGHT_GREEN_OTHER;
 }
 
 /**
@@ -191,19 +241,19 @@ inline bool isTrafficSignClass(const uint8_t id) {
 /**
  * @brief Get the color group of a traffic-light classification type.
  *
- * All classes with a red light, including those with additional arrows, belong to the red group.
+ * Classes with a pictogram and flashing lights belong to the group of their color.
  *
  * @param id ObjectClassification type
  * @return uint8_t 0 unknown, 1 red, 2 red-yellow, 3 yellow, 4 green, 255 off
  */
 inline uint8_t trafficLightColor(const uint8_t id) {
-  if (id == ObjectClassification::TRAFFIC_LIGHT_GREEN) return 4;
-  if (id == ObjectClassification::TRAFFIC_LIGHT_YELLOW) return 3;
-  if (id == ObjectClassification::TRAFFIC_LIGHT_RED_YELLOW) return 2;
-  if (id == ObjectClassification::TRAFFIC_LIGHT_OFF) return 255;
-  if (id == ObjectClassification::TRAFFIC_LIGHT_RED) return 1;
-  if (id >= ObjectClassification::TRAFFIC_LIGHT_LEFT_RED && id <= ObjectClassification::TRAFFIC_LIGHT_RED_UP_RIGHT)
-    return 1;
+  using C = ObjectClassification;
+  if (id == C::TRAFFIC_LIGHT_OFF) return 255;
+  if (id == C::TRAFFIC_LIGHT_RED_FLASHING || (id >= C::TRAFFIC_LIGHT_RED && id <= C::TRAFFIC_LIGHT_RED_OTHER)) return 1;
+  if (id >= C::TRAFFIC_LIGHT_RED_YELLOW && id <= C::TRAFFIC_LIGHT_RED_YELLOW_OTHER) return 2;
+  if (id == C::TRAFFIC_LIGHT_YELLOW_FLASHING || (id >= C::TRAFFIC_LIGHT_YELLOW && id <= C::TRAFFIC_LIGHT_YELLOW_OTHER))
+    return 3;
+  if (id >= C::TRAFFIC_LIGHT_GREEN && id <= C::TRAFFIC_LIGHT_GREEN_OTHER) return 4;
   return 0;
 }
 
