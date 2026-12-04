@@ -5,8 +5,8 @@
   <version>1.3.0</version>
   <description>Utility functions for perception_msgs</description>
 
-  <maintainer email="guido.kueppers@rwth-aachen.de">Guido Küppers</maintainer>
-  <author email="guido.kueppers@rwth-aachen.de">Guido Küppers</author>
+  <maintainer email="guido.linden@ika.rwth-aachen.de">Guido Linden</maintainer>
+  <author email="guido.linden@ika.rwth-aachen.de">Guido Linden</author>
   <author email="lennart.reiher@rwth-aachen.de">Lennart Reiher</author>
   <author email="lukas.ostendorf@rwth-aachen.de">Lukas Ostendorf</author>
 
