@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include <perception_msgs_utils/constants.hpp>
 
 namespace perception_msgs {
 
@@ -31,8 +32,8 @@ namespace object_access {
         return ISCACTR::X;
       case HEXAMOTION::MODEL_ID:
         return HEXAMOTION::X;
-      case TRAFFICLIGHT::MODEL_ID:
-        return TRAFFICLIGHT::X;
+      case HEXASTATIC::MODEL_ID:
+        return HEXASTATIC::X;
       default:
         throw std::invalid_argument(kExceptionUnknownStateEntry + std::to_string(model_id) + ", " + "x");
     }
@@ -54,8 +55,8 @@ namespace object_access {
         return ISCACTR::Y;
       case HEXAMOTION::MODEL_ID:
         return HEXAMOTION::Y;
-      case TRAFFICLIGHT::MODEL_ID:
-        return TRAFFICLIGHT::Y;
+      case HEXASTATIC::MODEL_ID:
+        return HEXASTATIC::Y;
       default:
         throw std::invalid_argument(kExceptionUnknownStateEntry + std::to_string(model_id) + ", " + "y");
     }
@@ -77,8 +78,8 @@ namespace object_access {
         return ISCACTR::Z;
       case HEXAMOTION::MODEL_ID:
         return HEXAMOTION::Z;
-      case TRAFFICLIGHT::MODEL_ID:
-        return TRAFFICLIGHT::Z;
+      case HEXASTATIC::MODEL_ID:
+        return HEXASTATIC::Z;
       default:
         throw std::invalid_argument(kExceptionUnknownStateEntry + std::to_string(model_id) + ", " + "z");
     }
@@ -182,6 +183,8 @@ namespace object_access {
         return EGORWS::ROLL;
       case HEXAMOTION::MODEL_ID:
         return HEXAMOTION::ROLL;
+      case HEXASTATIC::MODEL_ID:
+        return HEXASTATIC::ROLL;
       default:
         throw std::invalid_argument(kExceptionUnknownStateEntry + std::to_string(model_id) + ", " + "roll");
     }
@@ -216,6 +219,8 @@ namespace object_access {
         return EGORWS::PITCH;
       case HEXAMOTION::MODEL_ID:
         return HEXAMOTION::PITCH;
+      case HEXASTATIC::MODEL_ID:
+        return HEXASTATIC::PITCH;
       default:
         throw std::invalid_argument(kExceptionUnknownStateEntry + std::to_string(model_id) + ", " + "pitch");
     }
@@ -252,6 +257,8 @@ namespace object_access {
         return ISCACTR::YAW;
       case HEXAMOTION::MODEL_ID:
         return HEXAMOTION::YAW;
+      case HEXASTATIC::MODEL_ID:
+        return HEXASTATIC::YAW;
       default:
         throw std::invalid_argument(kExceptionUnknownStateEntry + std::to_string(model_id) + ", " + "yaw");
     }
@@ -350,6 +357,8 @@ namespace object_access {
         return ISCACTR::WIDTH;
       case HEXAMOTION::MODEL_ID:
         return HEXAMOTION::WIDTH;
+      case HEXASTATIC::MODEL_ID:
+        return HEXASTATIC::WIDTH;
       default:
         throw std::invalid_argument(kExceptionUnknownStateEntry + std::to_string(model_id) + ", " + "width");
     }
@@ -367,6 +376,8 @@ namespace object_access {
         return ISCACTR::LENGTH;
       case HEXAMOTION::MODEL_ID:
         return HEXAMOTION::LENGTH;
+      case HEXASTATIC::MODEL_ID:
+        return HEXASTATIC::LENGTH;
       default:
         throw std::invalid_argument(kExceptionUnknownStateEntry + std::to_string(model_id) + ", " + "length");
     }
@@ -384,6 +395,8 @@ namespace object_access {
         return ISCACTR::HEIGHT;
       case HEXAMOTION::MODEL_ID:
         return HEXAMOTION::HEIGHT;
+      case HEXASTATIC::MODEL_ID:
+        return HEXASTATIC::HEIGHT;
       default:
         throw std::invalid_argument(kExceptionUnknownStateEntry + std::to_string(model_id) + ", " + "height");
     }
@@ -469,37 +482,6 @@ namespace object_access {
     }
   }
 
-  /**
-   * @brief Get the vector-index that stores the traffic light state for a given model-id.
-   *
-   * @param model_id
-   *
-   * @return int
-  */
-  inline int indexTrafficLightState(const unsigned char& model_id) {
-    switch(model_id) {
-      case TRAFFICLIGHT::MODEL_ID:
-        return TRAFFICLIGHT::STATE;
-      default:
-        throw std::invalid_argument(kExceptionUnknownStateEntry + std::to_string(model_id) + ", " + "traffic_light_state");
-    }
-  }
-
-  /**
-   * @brief Get the vector-index that stores the traffic light type for a given model-id.
-   *
-   * @param model_id
-   *
-   * @return int
-  */
-  inline int indexTrafficLightType(const unsigned char& model_id) {
-    switch(model_id) {
-      case TRAFFICLIGHT::MODEL_ID:
-        return TRAFFICLIGHT::TYPE;
-      default:
-        throw std::invalid_argument(kExceptionUnknownStateEntry + std::to_string(model_id) + ", " + "traffic_light_type");
-    }
-  }
 
   /**
    * @brief Indicates if given model contains an x-position.
@@ -518,7 +500,7 @@ namespace object_access {
         return true;
       case HEXAMOTION::MODEL_ID:
         return true;
-      case TRAFFICLIGHT::MODEL_ID:
+      case HEXASTATIC::MODEL_ID:
         return true;
       default:
         return false;
@@ -542,7 +524,7 @@ namespace object_access {
         return true;
       case HEXAMOTION::MODEL_ID:
         return true;
-      case TRAFFICLIGHT::MODEL_ID:
+      case HEXASTATIC::MODEL_ID:
         return true;
       default:
         return false;
@@ -566,7 +548,7 @@ namespace object_access {
         return true;
       case HEXAMOTION::MODEL_ID:
         return true;
-      case TRAFFICLIGHT::MODEL_ID:
+      case HEXASTATIC::MODEL_ID:
         return true;
       default:
         return false;
@@ -678,6 +660,8 @@ namespace object_access {
         return false;
       case HEXAMOTION::MODEL_ID:
         return true;
+      case HEXASTATIC::MODEL_ID:
+        return true;
       default:
         return false;
     }
@@ -722,6 +706,8 @@ namespace object_access {
         return false;
       case HEXAMOTION::MODEL_ID:
         return true;
+      case HEXASTATIC::MODEL_ID:
+        return true;
       default:
         return false;
     }
@@ -765,6 +751,8 @@ namespace object_access {
       case ISCACTR::MODEL_ID:
         return true;
       case HEXAMOTION::MODEL_ID:
+        return true;
+      case HEXASTATIC::MODEL_ID:
         return true;
       default:
         return false;
@@ -886,6 +874,8 @@ namespace object_access {
         return true;
       case HEXAMOTION::MODEL_ID:
         return true;
+      case HEXASTATIC::MODEL_ID:
+        return true;
       default:
         return false;
     }
@@ -908,6 +898,8 @@ namespace object_access {
         return true;
       case HEXAMOTION::MODEL_ID:
         return true;
+      case HEXASTATIC::MODEL_ID:
+        return true;
       default:
         return false;
     }
@@ -929,6 +921,8 @@ namespace object_access {
       case ISCACTR::MODEL_ID:
         return true;
       case HEXAMOTION::MODEL_ID:
+        return true;
+      case HEXASTATIC::MODEL_ID:
         return true;
       default:
         return false;
@@ -1023,39 +1017,6 @@ namespace object_access {
     }
   }
 
-  /**
-   * @brief Indicates if given model contains a traffic light state.
-   *
-   * @param model_id
-   *
-   * @return true
-   * @return false
-  */
-  inline bool hasTrafficLightState(const unsigned char& model_id) {
-    switch(model_id) {
-      case TRAFFICLIGHT::MODEL_ID:
-        return true;
-      default:
-        return false;
-    }
-  }
-
-  /**
-   * @brief Indicates if given model contains a traffic light type.
-   *
-   * @param model_id
-   *
-   * @return true
-   * @return false
-  */
-  inline bool hasTrafficLightType(const unsigned char& model_id) {
-    switch(model_id) {
-      case TRAFFICLIGHT::MODEL_ID:
-        return true;
-      default:
-        return false;
-    }
-  }
 
 } // namespace object_access
 

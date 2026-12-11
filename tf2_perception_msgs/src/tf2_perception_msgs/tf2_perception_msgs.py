@@ -3,7 +3,8 @@
 
 from geometry_msgs.msg import TransformStamped, PoseStamped, PoseWithCovarianceStamped
 
-from perception_msgs.msg import ObjectState, Object, ObjectList, EgoData
+from copy import deepcopy
+from perception_msgs.msg import ObjectState, Object, ObjectList, EgoData, ObjectWithEvidence, ObjectListWithEvidence
 from perception_msgs_utils.convenience_state_getters import get_pose, get_pose_with_covariance
 from perception_msgs_utils.convenience_state_setters import set_pose_from_gm_pose, set_pose_with_covariance_from_gm_pose_with_covariance
 from perception_msgs_utils.covariance_transform import transform_pose_with_covariance
@@ -19,6 +20,8 @@ tf2_ros.ConvertRegistration().add_to_msg(ObjectState, to_msg_msg)
 tf2_ros.ConvertRegistration().add_to_msg(Object, to_msg_msg)
 tf2_ros.ConvertRegistration().add_to_msg(ObjectList, to_msg_msg)
 tf2_ros.ConvertRegistration().add_to_msg(EgoData, to_msg_msg)
+tf2_ros.ConvertRegistration().add_to_msg(ObjectWithEvidence, to_msg_msg)
+tf2_ros.ConvertRegistration().add_to_msg(ObjectListWithEvidence, to_msg_msg)
 
 
 def from_msg_msg(msg):
@@ -28,6 +31,8 @@ tf2_ros.ConvertRegistration().add_from_msg(ObjectState, from_msg_msg)
 tf2_ros.ConvertRegistration().add_from_msg(Object, from_msg_msg)
 tf2_ros.ConvertRegistration().add_from_msg(ObjectList, from_msg_msg)
 tf2_ros.ConvertRegistration().add_from_msg(EgoData, from_msg_msg)
+tf2_ros.ConvertRegistration().add_from_msg(ObjectWithEvidence, from_msg_msg)
+tf2_ros.ConvertRegistration().add_from_msg(ObjectListWithEvidence, from_msg_msg)
 
 def do_transform_state(
         state: ObjectState,
@@ -117,6 +122,28 @@ def do_transform_object_list(
     return object_list_out
 
 tf2_ros.TransformRegistration().add(ObjectList, do_transform_object_list)
+
+
+def do_transform_object_with_evidence(entry: ObjectWithEvidence, transform: TransformStamped) -> ObjectWithEvidence:
+    """Transform metric geometry while retaining evidence in its acquisition frame and time."""
+    result = deepcopy(entry)
+    result.object = do_transform_object(result.object, transform)
+    return result
+
+
+tf2_ros.TransformRegistration().add(ObjectWithEvidence, do_transform_object_with_evidence)
+
+
+def do_transform_object_list_with_evidence(
+        objects: ObjectListWithEvidence, transform: TransformStamped) -> ObjectListWithEvidence:
+    """Transform a metric list without changing the source message or its sensor evidence."""
+    result = ObjectListWithEvidence()
+    result.header = deepcopy(transform.header)
+    result.objects = [do_transform_object_with_evidence(entry, transform) for entry in objects.objects]
+    return result
+
+
+tf2_ros.TransformRegistration().add(ObjectListWithEvidence, do_transform_object_list_with_evidence)
 
 def do_transform_ego_data(
         ego_data: EgoData,

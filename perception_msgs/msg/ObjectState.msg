@@ -5,7 +5,8 @@ std_msgs/Header header
 #   EGORWS:        2
 #   ISCACTR:       16
 #   HEXAMOTION:    17
-#   TRAFFICLIGHT:  20
+#   HEXASTATIC:    23
+# Model ID 20 is retired and must not be reassigned.
 uint8 model_id
 
 # IDs of the sensors having measured this state

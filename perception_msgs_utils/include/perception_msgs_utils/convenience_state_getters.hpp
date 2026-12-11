@@ -775,6 +775,7 @@ inline double getAccY(const T& obj) {
 
 /**
  * @brief Get the classification with highest probability of a given object state.
+ * Ties select the first entry. An empty list returns UNKNOWN with probability -1 (unavailable).
  *
  * @param state
  * @return ObjectClassification

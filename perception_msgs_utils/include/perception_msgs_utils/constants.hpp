@@ -10,11 +10,27 @@
 
 #include <cmath>
 #include <limits>
+#include <stdexcept>
+#include <string>
+
+#include <perception_msgs/msg/ego.hpp>
+#include <perception_msgs/msg/egorws.hpp>
+#include <perception_msgs/msg/hexamotion.hpp>
+#include <perception_msgs/msg/hexastatic.hpp>
+#include <perception_msgs/msg/iscactr.hpp>
+#include <perception_msgs/msg/object_state.hpp>
 
 
 namespace perception_msgs {
 
 namespace object_access {
+
+    using msg::EGO;
+    using msg::EGORWS;
+    using msg::HEXAMOTION;
+    using msg::HEXASTATIC;
+    using msg::ISCACTR;
+    using msg::ObjectState;
 
     const double CONTINUOUS_STATE_INIT = 0;
 

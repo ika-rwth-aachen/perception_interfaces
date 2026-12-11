@@ -11,13 +11,13 @@ find_package(ament_cmake REQUIRED)
 # further dependencies manually.
 # find_package(<dependency> REQUIRED)
 find_package(geometry_msgs REQUIRED)
-find_package(perception_msgs REQUIRED)
-find_package(perception_msgs_rendering REQUIRED)
-find_package(perception_msgs_utils REQUIRED)
+find_package(perception_msgs 1.3.0 REQUIRED)
+find_package(perception_msgs_rendering 1.3.0 REQUIRED)
+find_package(perception_msgs_utils 1.3.0 REQUIRED)
 find_package(pluginlib REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rviz_2d_overlay_msgs REQUIRED)
-find_package(rviz_2d_overlay_plugins REQUIRED)
+find_package(rviz_2d_overlay_plugins 1.4.3 REQUIRED)
 find_package(rviz_common REQUIRED)
 find_package(rviz_default_plugins REQUIRED)
 find_package(rviz_ogre_vendor REQUIRED)
@@ -32,6 +32,8 @@ set(display_headers_to_moc
   include/perception_msgs/displays/ego_data/ego_data_display.hpp
   include/perception_msgs/displays/ego_data_overlay/ego_data_overlay_display.hpp
   include/perception_msgs/displays/traffic_light/traffic_light_display.hpp
+  include/perception_msgs/displays/traffic_sign/traffic_sign_display.hpp
+  include/perception_msgs/displays/image_evidence/image_evidence_display.hpp
 )
 
 foreach(header "${display_headers_to_moc}")
@@ -43,6 +45,8 @@ set(display_source_files
   src/displays/ego_data/ego_data_display.cpp
   src/displays/ego_data_overlay/ego_data_overlay_display.cpp
   src/displays/traffic_light/traffic_light_display.cpp
+  src/displays/traffic_sign/traffic_sign_display.cpp
+  src/displays/image_evidence/image_evidence_display.cpp
 )
 
 add_library(${PROJECT_NAME} SHARED
@@ -112,6 +116,12 @@ install(
 # RViz Display End
 
 if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_evidence_plugins test/test_evidence_plugins.cpp)
+  ament_target_dependencies(test_evidence_plugins pluginlib rviz_common rclcpp)
+  target_link_libraries(test_evidence_plugins ${PROJECT_NAME} Qt5::Widgets)
+  add_dependencies(test_evidence_plugins ${PROJECT_NAME})
+  set_tests_properties(test_evidence_plugins PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
   #find_package(ament_lint_auto REQUIRED)
   # the following line skips the linter which checks for copyrights
   # comment the line when a copyright and license is added to all source files

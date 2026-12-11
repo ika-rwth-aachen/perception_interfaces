@@ -445,36 +445,6 @@ TEST(perception_msgs, test_set_get_HEXAMOTION)
   EXPECT_EQ(HEXAMOTION::LIGHT_ON, getReverseLight(obj));
 }
 
-TEST(perception_msgs, test_set_get_TRAFFICLIGHT)
-{
-  Object obj;
-  initializeState(obj, TRAFFICLIGHT::MODEL_ID);
-
-  double val;
-
-  // set/getX
-  val = randomValue();
-  setX(obj, val);
-  EXPECT_DOUBLE_EQ(val, getX(obj));
-
-  // set/getY
-  val = randomValue();
-  setY(obj, val);
-  EXPECT_DOUBLE_EQ(val, getY(obj));
-
-  // set/getZ
-  val = randomValue();
-  setZ(obj, val);
-  EXPECT_DOUBLE_EQ(val, getZ(obj));
-
-  // set/getTrafficLightState
-  setTrafficLightState(obj, TRAFFICLIGHT::STATE_RED);
-  EXPECT_EQ(TRAFFICLIGHT::STATE_RED, getTrafficLightState(obj));
-
-  // set/getTrafficLightType
-  setTrafficLightType(obj, TRAFFICLIGHT::TYPE_STRAIGHT);
-  EXPECT_EQ(TRAFFICLIGHT::TYPE_STRAIGHT, getTrafficLightType(obj));
-}
 
 TEST(perception_msgs, test_convenience_set_get)
 {
@@ -747,6 +717,29 @@ TEST(perception_msgs, test_getClassWithHighestProbability)
 
   EXPECT_DOUBLE_EQ(max_class.probability, output_class.probability);
   EXPECT_EQ(max_class.type, output_class.type);
+}
+
+TEST(perception_msgs, highestProbabilityHandlesEmptyListsZeroScoresAndTies) {
+  ObjectState state;
+  auto selected = getClassWithHighestProbability(state);
+  EXPECT_EQ(selected.type, ObjectClassification::UNKNOWN);
+  EXPECT_DOUBLE_EQ(selected.probability, -1.0);
+
+  ObjectClassification first, second;
+  first.type = ObjectClassification::CAR;
+  second.type = ObjectClassification::PEDESTRIAN;
+  for (const auto score : {0.0, 0.8}) {
+    first.probability = second.probability = score;
+    state.classifications = {first, second};
+    EXPECT_EQ(getClassWithHighestProbability(state), first);
+    Object object;
+    object.state = state;
+    EXPECT_EQ(getClassWithHighestProbability(object), first);
+    EgoData ego;
+    ego.state = state;
+    EXPECT_EQ(getClassWithHighestProbability(ego), first);
+    EXPECT_EQ(state.classifications, (std::vector<ObjectClassification>{first, second}));
+  }
 }
 
 TEST(perception_msgs_utils, empty_covariance_is_valid_and_can_be_populated) {

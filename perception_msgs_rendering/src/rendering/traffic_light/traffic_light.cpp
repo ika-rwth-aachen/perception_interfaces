@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: MIT
 
 #include "perception_msgs/rendering/traffic_light/traffic_light.hpp"
-#include <geometry_msgs/msg/pose.hpp>
-#include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 #include "perception_msgs/msg/object_classification.hpp"
 
 #include <OgreMovableObject.h>
@@ -12,11 +10,12 @@
 #include <OgreSceneNode.h>
 #include <OgreVector.h>
 
+#include "perception_msgs/rendering/image_evidence/image_evidence_painter.hpp"
+
 #include <cmath>
+#include <stdexcept>
 
 #include "rviz_rendering/objects/shape.hpp"
-
-#include <iomanip>
 
 namespace perception_msgs {
 
@@ -44,10 +43,19 @@ TrafficLight::~TrafficLight() {
 }
 
 void TrafficLight::setObjectState(const perception_msgs::msg::ObjectState& state) {
-  object_state_ = state;
+  using namespace object_access;
+  const auto classification = getClassWithHighestProbability(state);
+  if ((state.model_id != msg::HEXAMOTION::MODEL_ID && state.model_id != msg::HEXASTATIC::MODEL_ID) ||
+      !isTrafficLightClass(classification.type))
+    throw std::invalid_argument("Expected a traffic-light state");
+  sanityCheckFullState(state);
+  if (text_ && text_->isAttached()) text_->getParentSceneNode()->detachObject(text_.get());
+  text_.reset();
+  sphere_.reset();
+  if (!std::isfinite(getX(state)) || !std::isfinite(getY(state)) || !std::isfinite(getZ(state))) return;
 
   // Set the color based on the traffic light state
-  switch (perception_msgs::object_access::getTrafficLightState(state)) {
+  switch (trafficLightColor(classification.type)) {
     case 0:
       color.r = 1.0;
       color.g = 1.0;
@@ -100,9 +108,6 @@ void TrafficLight::setObjectState(const perception_msgs::msg::ObjectState& state
 
 void TrafficLight::setObjectStateVizDefault(const perception_msgs::msg::ObjectState& state) {
   Ogre::ColourValue sphere_color = color;
-  if (color.a > 1.0) {
-    sphere_color.a -= 0.2;
-  }
   sphere_ = std::make_shared<rviz_rendering::Shape>(rviz_rendering::Shape::Sphere, scene_manager_, scene_node_);
   sphere_->setColor(sphere_color);
   Ogre::Vector3 scale(0.5, 0.5, 0.5);
@@ -114,32 +119,26 @@ void TrafficLight::setObjectStateVizDefault(const perception_msgs::msg::ObjectSt
 }
 
 void TrafficLight::setSceneNodePose(const perception_msgs::msg::ObjectState& state) {
-  // Set position of scene node
-  geometry_msgs::msg::Pose gm_pose = perception_msgs::object_access::getPose(state);
-  // state.reference_point.translation_to_geometric_center
-  // Define transform from our fixed frame to the reference point frame
-  geometry_msgs::msg::TransformStamped tf;
-  tf.transform.translation.x = gm_pose.position.x;
-  tf.transform.translation.y = gm_pose.position.y;
-  tf.transform.translation.z = gm_pose.position.z;
-  tf.transform.rotation = gm_pose.orientation;
-  geometry_msgs::msg::Vector3 translation_map;
-  tf2::doTransform(state.reference_point.translation_to_geometric_center, translation_map, tf);
-  Ogre::Vector3 position(gm_pose.position.x + translation_map.x, gm_pose.position.y + translation_map.y,
-                         gm_pose.position.z + translation_map.z);
-  Ogre::Quaternion orientation(gm_pose.orientation.w, gm_pose.orientation.x, gm_pose.orientation.y,
-                               gm_pose.orientation.z);
+  using namespace object_access;
+  Ogre::Vector3 position(getX(state), getY(state), getZ(state));
+  Ogre::Quaternion orientation = Ogre::Quaternion::IDENTITY;
+  if (std::isfinite(getRoll(state)) && std::isfinite(getPitch(state)) && std::isfinite(getYaw(state))) {
+    const auto pose = getPose(state);
+    orientation = Ogre::Quaternion(pose.orientation.w, pose.orientation.x, pose.orientation.y, pose.orientation.z);
+    const auto& offset = state.reference_point.translation_to_geometric_center;
+    if (!std::isfinite(offset.x) || !std::isfinite(offset.y) || !std::isfinite(offset.z))
+      throw std::invalid_argument("Invalid traffic-light reference point");
+    position += orientation * Ogre::Vector3(offset.x, offset.y, offset.z);
+  }
   scene_node_->setPosition(position);
   scene_node_->setOrientation(orientation);
 }
 
 void TrafficLight::setTrafficLightTypeDefault(const perception_msgs::msg::ObjectState& state) {
-  std::string text;
-
-  typeToText(state, text);
+  const auto classification = perception_msgs::object_access::getClassWithHighestProbability(state);
+  std::string text = classificationName(classification.type).toStdString();
+  if (text.empty()) return;
   text += "\n";
-
-  if (!text.size()) return;
   text_ = std::make_shared<rviz_rendering::MovableText>(text, "Liberation Sans", 0.3);
   Ogre::Vector3 offs(0.3, 0.3, 1.0);
   // Maybe there is a bug in rviz_rendering::MovableText::setGlobalTranslation
@@ -151,28 +150,6 @@ void TrafficLight::setTrafficLightTypeDefault(const perception_msgs::msg::Object
   text_->setGlobalTranslation(offs);
   scene_node_->attachObject(text_.get());
 }
-
-void TrafficLight::typeToText(const perception_msgs::msg::ObjectState& state, std::string& text) {
-  switch (perception_msgs::object_access::getTrafficLightType(state)) {
-    case 0:
-      text += "DEFAULT";
-      break;
-    case 1:
-      text += "STRAIGHT";
-      break;
-    case 2:
-      text += "LEFT";
-      break;
-    case 3:
-      text += "RIGHT";
-      break;
-    case 255:
-      text += "UNKNOWN";
-      break;
-  }
-  return;
-}
-
 
 void TrafficLight::setVisualizeType(const bool& val) { visualize_type_ = val; }
 

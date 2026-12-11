@@ -20,6 +20,87 @@ using namespace perception_msgs::object_access;
 
 static const double EPS = 1e-12;
 
+TEST(tf2_perception_msgs, EvidenceKeepsAcquisitionWhileMetricObjectIsTransformed) {
+  ObjectListWithEvidence input, output;
+  input.header.frame_id = "base_link";
+  input.objects.emplace_back();
+  auto& entry = input.objects.front();
+  initializeState(entry.object, HEXAMOTION::MODEL_ID);
+  entry.object.state.header = input.header;
+  entry.object.existence_probability = 0.9;
+  for (int i = 0; i < 3; ++i) {
+    entry.evidence.image.emplace_back();
+    auto& image = entry.evidence.image.back();
+    image.header.frame_id = "camera_" + std::to_string(i);
+    image.header.stamp.sec = i + 7;
+    image.image_width = image.image_height = image.roi.width = image.roi.height = 1;
+    entry.evidence.point_cloud.emplace_back();
+    auto& cloud = entry.evidence.point_cloud.back();
+    cloud.header.frame_id = "lidar_" + std::to_string(i);
+    cloud.header.stamp.sec = i + 10;
+    cloud.width = cloud.height = 1;
+    cloud.point_step = cloud.row_step = 4;
+    sensor_msgs::msg::PointField field;
+    field.name = "x";
+    field.datatype = sensor_msgs::msg::PointField::FLOAT32;
+    field.count = 1;
+    cloud.fields.push_back(field);
+    cloud.data.assign(4, i);  // Transform must preserve sensor bytes verbatim.
+  }
+  gm::TransformStamped transform;
+  transform.header.frame_id = "map";
+  transform.header.stamp.sec = 8;
+  transform.transform.rotation.w = 1.0;
+  transform.transform.translation.x = 10.0;
+  tf2::doTransform(input, output, transform);
+  EXPECT_EQ(output.header.frame_id, "map");
+  EXPECT_DOUBLE_EQ(getX(output.objects.front().object), 10.0);
+  EXPECT_EQ(output.objects.front().evidence, entry.evidence);
+  EXPECT_DOUBLE_EQ(output.objects.front().object.existence_probability, 0.9);
+  EXPECT_DOUBLE_EQ(getX(entry.object), 0.0);
+  EXPECT_EQ(tf2::getFrameId(output.objects.front()), "map");
+  EXPECT_EQ(tf2::getTimestamp(output.objects.front()), tf2::getTimestamp(output));
+  output.objects.front().evidence.point_cloud.back().data[0] = 123;
+  EXPECT_EQ(entry.evidence.point_cloud.back().data[0], 2);
+  const auto original_evidence = entry.evidence;
+  tf2::doTransform(input, input, transform);
+  EXPECT_EQ(input.objects.front().evidence, original_evidence);
+}
+
+TEST(tf2_perception_msgs, StationaryObjectsRotateWithOptionalCovariance) {
+  for (const bool with_covariance : {false, true}) {
+    ObjectWithEvidence input, output;
+    initializeState(input.object, HEXASTATIC::MODEL_ID);
+    setX(input.object, 1.0);
+    setY(input.object, 2.0);
+    setZ(input.object, 3.0);
+    setWidth(input.object, 0.6);
+    input.object.state.header.frame_id = "sensor";
+    if (with_covariance)
+      setContinuousStateCovarianceDiagonal(input.object, {1., 2., 3., 4., 5., 6., 7., 8., 9.});
+    input.evidence.point_cloud.emplace_back();
+    input.evidence.point_cloud.front().header.frame_id = "lidar";
+    gm::TransformStamped transform;
+    transform.header.frame_id = "map";
+    transform.transform.rotation.z = std::sin(M_PI / 4);
+    transform.transform.rotation.w = std::cos(M_PI / 4);
+    tf2::doTransform(input, output, transform);
+    EXPECT_NEAR(getX(output.object), -2., EPS);
+    EXPECT_NEAR(getY(output.object), 1., EPS);
+    EXPECT_NEAR(getZ(output.object), 3., EPS);
+    EXPECT_NEAR(getYaw(output.object), M_PI / 2, EPS);
+    EXPECT_DOUBLE_EQ(getWidth(output.object), 0.6);
+    EXPECT_EQ(output.evidence, input.evidence);
+    EXPECT_DOUBLE_EQ(getX(input.object), 1.0);
+    if (with_covariance) {
+      EXPECT_NEAR(getContinuousStateCovarianceAt(output.object, 0, 0), 2., EPS);
+      EXPECT_NEAR(getContinuousStateCovarianceAt(output.object, 1, 1), 1., EPS);
+    } else {
+      EXPECT_TRUE(output.object.state.continuous_state_covariance.empty());
+    }
+  }
+}
+
 
 TEST(tf2_perception_msgs, test_doTransform_Object_ISCACTR) {
 

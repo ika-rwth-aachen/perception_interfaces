@@ -102,6 +102,7 @@ void EgoDataOverlay::onInitialize()
 
 void EgoDataOverlay::onEnable()
 {
+  RTDClass::onEnable();
   if (overlay_) {
     overlay_->show();
   }
@@ -110,6 +111,7 @@ void EgoDataOverlay::onEnable()
 
 void EgoDataOverlay::onDisable()
 {
+  RTDClass::onDisable();
   if (overlay_) {
     overlay_->hide();
   }

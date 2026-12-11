@@ -498,13 +498,11 @@ def get_class_with_highest_probability(obj: T) -> ObjectClassification:
         obj: The object to get the class with the highest probability from.
 
     Returns:
-        The class with the highest probability of the object.
+        The class with the highest probability, choosing the first in a tie.
+        An empty list returns UNKNOWN with probability -1 (unavailable).
 
     """
     state = obj if isinstance(obj, ObjectState) else obj.state
-    class_with_highest_probability = ObjectClassification()
-    class_with_highest_probability.probability = 0.0
-    for classification in state.classifications:
-        if classification.probability > class_with_highest_probability.probability:
-            class_with_highest_probability = classification
-    return class_with_highest_probability
+    if not state.classifications:
+        return ObjectClassification(type=ObjectClassification.UNKNOWN, probability=-1.0)
+    return max(state.classifications, key=lambda classification: classification.probability)

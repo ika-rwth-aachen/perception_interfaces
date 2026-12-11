@@ -1,4 +1,12 @@
 <library path="perception_msgs_rviz_plugins">
+  <class name="perception_msgs/TrafficSign" type="perception_msgs::displays::TrafficSignDisplay" base_class_type="rviz_common::Display">
+    <description>Traffic-sign geometry and class labels, using HEXASTATIC or HEXAMOTION.</description>
+    <message_type>perception_msgs/msg/ObjectList</message_type>
+  </class>
+  <class name="perception_msgs/ImageEvidence" type="perception_msgs::displays::ImageEvidenceDisplay" base_class_type="rviz_common::Display">
+    <description>Image detections with their crops, masks and semantic labels; no TF or full image subscription required.</description>
+    <message_type>perception_msgs/msg/Detection2DListWithEvidence</message_type>
+  </class>
 
   <class
     name="perception_msgs/ObjectList"

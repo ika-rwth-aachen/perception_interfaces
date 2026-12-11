@@ -22,6 +22,7 @@ jobs:
       - uses: ros-industrial/industrial_ci@master
         env:
           ROS_REPO: main
-          UPSTREAM_WORKSPACE: .repos
+          UPSTREAM_WORKSPACE: ${{ matrix.ROS_DISTRO != 'humble' && '.repos' || '' }}
+          TARGET_WORKSPACE: ${{ matrix.ROS_DISTRO == 'humble' && '. -perception_msgs_rviz_plugins' || '.' }}
         with:
           config: ${{ toJSON(matrix) }}

@@ -5,7 +5,7 @@ import pytest
 import random
 import numpy as np
 
-from perception_msgs.msg import ObjectState, EgoData, EGO, EGORWS, Object, ISCACTR, HEXAMOTION, TRAFFICLIGHT, ObjectClassification
+from perception_msgs.msg import ObjectState, EgoData, EGO, EGORWS, Object, ISCACTR, HEXAMOTION, ObjectClassification
 from geometry_msgs.msg import PoseWithCovariance, Vector3, Point
 from perception_msgs_utils.init import initialize_state
 from perception_msgs_utils.constants import CONTINUOUS_STATE_COVARIANCE_INVALID, CONTINUOUS_STATE_COVARIANCE_INIT, CONTINUOUS_STATE_INIT
@@ -13,8 +13,8 @@ from perception_msgs_utils.checks import InvalidStateCovarianceSizeError, sanity
 from perception_msgs_utils.utils import get_continuous_state_size, get_discrete_state_size, get_continuous_state_covariance_size
 from perception_msgs_utils.convenience_state_getters import get_continuous_state_covariance_at, get_continuous_state, get_discrete_state, get_continuous_state_covariance, get_class_with_highest_probability, get_pose_with_covariance, get_velocity, get_acceleration, get_roll_in_deg, get_pitch_in_deg, get_yaw_in_deg, get_velocity_xyz, get_velocity_magnitude, get_acceleration_magnitude, get_velocity_xyz_with_covariance, get_acceleration_xyz_with_covariance, get_acceleration_xyz, get_center_position
 from perception_msgs_utils.convenience_state_setters import set_continuous_state, set_discrete_state, set_continuous_state_covariance, set_continuous_state_covariance_at, set_pose_with_covariance_from_gm_pose_with_covariance, set_velocity_from_gm_vector3, set_acceleration_from_gm_vector3, set_roll_in_deg, set_pitch_in_deg, set_yaw_in_deg, set_velocity_xyz_yaw_from_gm_vector3, set_velocity_xyz_yaw_with_covariance_from_gm_vector3, set_acceleration_xyz_yaw_from_gm_vector3, set_acceleration_xyz_yaw_with_covariance_from_gm_vector3, set_center_position_from_gm_point, set_center_position_from_list
-from perception_msgs_utils.state_setters import set_x, set_y, set_z, set_vel_lon, set_vel_lat, set_acc_lon, set_acc_lat, set_roll, set_pitch, set_yaw, set_yaw_rate, set_steering_angle_ack, set_steering_angle_rate_ack, set_standstill, set_turn_indicator, set_brake_light, set_reverse_light, set_steering_angle_front, set_steering_angle_rear, set_width, set_length, set_height, set_roll_rate, set_pitch_rate, set_state, set_type
-from perception_msgs_utils.state_getters import get_x, get_y, get_z, get_vel_lon, get_vel_lat, get_acc_lon, get_acc_lat, get_roll, get_pitch, get_yaw, get_yaw_rate, get_steering_angle_ack, get_steering_angle_rate_ack, get_standstill, get_turn_indicator, get_brake_light, get_reverse_light, get_steering_angle_front, get_steering_angle_rear, get_width, get_length, get_height, get_roll_rate, get_pitch_rate, get_state, get_type
+from perception_msgs_utils.state_setters import set_x, set_y, set_z, set_vel_lon, set_vel_lat, set_acc_lon, set_acc_lat, set_roll, set_pitch, set_yaw, set_yaw_rate, set_steering_angle_ack, set_steering_angle_rate_ack, set_standstill, set_turn_indicator, set_brake_light, set_reverse_light, set_steering_angle_front, set_steering_angle_rear, set_width, set_length, set_height, set_roll_rate, set_pitch_rate
+from perception_msgs_utils.state_getters import get_x, get_y, get_z, get_vel_lon, get_vel_lat, get_acc_lon, get_acc_lat, get_roll, get_pitch, get_yaw, get_yaw_rate, get_steering_angle_ack, get_steering_angle_rate_ack, get_standstill, get_turn_indicator, get_brake_light, get_reverse_light, get_steering_angle_front, get_steering_angle_rear, get_width, get_length, get_height, get_roll_rate, get_pitch_rate
 from perception_msgs_utils.state_index import index_vel_lon, index_vel_lat, index_acc_lon, index_acc_lat
 
 def random_value():
@@ -345,51 +345,27 @@ def test_set_get_HEXAMOTION():
     set_reverse_light(obj, HEXAMOTION.LIGHT_ON)
     assert get_reverse_light(obj) == HEXAMOTION.LIGHT_ON
 
-def test_set_get_TRAFFICLIGHT():
-    obj = Object()
-    initialize_state(obj, TRAFFICLIGHT.MODEL_ID)
 
-    val = random_value()
-    set_x(obj, val)
-    assert get_x(obj) == pytest.approx(val)
+@pytest.mark.parametrize('message_type', [ObjectState, Object, EgoData])
+@pytest.mark.parametrize('values,expected_type,expected_score', [
+    ([], ObjectClassification.UNKNOWN, -1.0),
+    ([(ObjectClassification.CAR, 0.0), (ObjectClassification.PEDESTRIAN, 0.0)],
+     ObjectClassification.CAR, 0.0),
+    ([(ObjectClassification.MOTORCYCLE, 0.2), (ObjectClassification.UTILITY, 0.3),
+      (ObjectClassification.CAR, 0.4), (ObjectClassification.PEDESTRIAN, 0.1)],
+     ObjectClassification.CAR, 0.4),
+    ([(ObjectClassification.UTILITY, 0.8), (ObjectClassification.CAR, 0.8)],
+     ObjectClassification.UTILITY, 0.8),
+])
+def test_get_class_with_highest_probability(message_type, values, expected_type, expected_score):
+    obj = message_type()
+    state = obj if isinstance(obj, ObjectState) else obj.state
+    state.classifications = [ObjectClassification(type=code, probability=score) for code, score in values]
+    result = get_class_with_highest_probability(obj)
+    assert result.type == expected_type
+    assert result.probability == pytest.approx(expected_score)
+    assert [(value.type, value.probability) for value in state.classifications] == values
 
-    val = random_value()
-    set_y(obj, val)
-    assert get_y(obj) == pytest.approx(val)
-
-    val = random_value()
-    set_z(obj, val)
-    assert get_z(obj) == pytest.approx(val)
-
-    set_state(obj, TRAFFICLIGHT.STATE_RED)
-    assert get_state(obj) == pytest.approx(TRAFFICLIGHT.STATE_RED)
-
-    set_type(obj, TRAFFICLIGHT.TYPE_STRAIGHT)
-    assert get_type(obj) == pytest.approx(TRAFFICLIGHT.TYPE_STRAIGHT)
-
-def test_get_class_with_highest_probability():
-    obj = Object()
-    dummy_class = ObjectClassification()
-    max_class = ObjectClassification()
-
-    dummy_class.type = ObjectClassification.MOTORCYCLE
-    dummy_class.probability = 0.2
-    obj.state.classifications.append(dummy_class)
-    dummy_class.type = ObjectClassification.UTILITY
-    dummy_class.probability = 0.3
-    obj.state.classifications.append(dummy_class)
-    dummy_class.type = ObjectClassification.CAR
-    dummy_class.probability = 0.4
-    max_class = dummy_class
-    obj.state.classifications.append(dummy_class)
-    dummy_class.type = ObjectClassification.PEDESTRIAN
-    dummy_class.probability = 0.1
-    obj.state.classifications.append(dummy_class)
-
-    output_class = get_class_with_highest_probability(obj)
-
-    assert output_class.probability == pytest.approx(max_class.probability)
-    assert output_class.type == max_class.type
 
 def test_convenience_set_get():
     obj = Object()
@@ -717,3 +693,34 @@ def test_initialization_omits_covariance_and_getters_expose_defaults(message_typ
     assert len(state.continuous_state_covariance) == 0
     assert get_x(obj) == CONTINUOUS_STATE_INIT
     assert list(get_continuous_state_covariance(obj)) == defaults
+
+
+@pytest.mark.parametrize('model', [EGO, EGORWS, ISCACTR, HEXAMOTION])
+def test_capability_checks_and_indices_agree_for_existing_models(model):
+    from perception_msgs_utils import state_index
+    for name in dir(state_index):
+        if not name.startswith('has_'):
+            continue
+        supports = getattr(state_index, name)(model.MODEL_ID)
+        index = getattr(state_index, name.replace('has_', 'index_', 1))
+        if supports:
+            assert index(model.MODEL_ID) == getattr(model, name[4:].upper())
+        else:
+            with pytest.raises(state_index.UnknownStateEntryError):
+                index(model.MODEL_ID)
+
+
+def test_static_and_unknown_model_capabilities_agree_with_indices():
+    from perception_msgs.msg import HEXASTATIC
+    from perception_msgs_utils import state_index
+    for model_id in (HEXASTATIC.MODEL_ID, 255):
+        for name in dir(state_index):
+            if not name.startswith('has_'):
+                continue
+            supports = getattr(state_index, name)(model_id)
+            index = getattr(state_index, name.replace('has_', 'index_', 1))
+            if supports:
+                assert index(model_id) == getattr(HEXASTATIC, name[4:].upper())
+            else:
+                with pytest.raises(state_index.UnknownStateEntryError):
+                    index(model_id)

@@ -54,7 +54,11 @@ The [ObjectList.msg](perception_msgs/msg/ObjectList.msg) contains environment pe
 - **Dynamic State Estimate**: Such as pose, velocity, acceleration, object dimensions.
 - **State Predictions**: Such as future pose, velocity, acceleration, object dimensions.
 
-All other message files contained in [perception_msgs/msg](perception_msgs/msg/) are included by these two top-level message definitions.
+## Detections with Evidence
+
+[Detection2D](perception_msgs/msg/Detection2D.msg) extends `vision_msgs/Detection2D` with existence probability and geometric quality. [Detection2DList](perception_msgs/msg/Detection2DList.msg) groups these image-space estimates.
+
+[Detection2DListWithEvidence](perception_msgs/msg/Detection2DListWithEvidence.msg) and [ObjectListWithEvidence](perception_msgs/msg/ObjectListWithEvidence.msg) attach image crops, instance masks and object point clouds to individual estimates. Multiple acquisitions of either modality may coexist; each retains its own frame and timestamp. Both paths use the shared [ObjectClassification](perception_msgs/msg/ObjectClassification.msg) catalogue, including traffic signs and lights.
 
 ## Dynamic States
 
@@ -69,7 +73,7 @@ Of course, different information is available for perceived objects in the envir
 Anyone can define and add their own state model in a new message file under a new [model_id](perception_msgs/msg/ObjectState.msg#L14). The state model may contain all information relevant in a specific use case. At the moment, the following state models already exist:
 
 1. [EGO.msg](perception_msgs/msg/EGO.msg) and [EGORWS.msg](perception_msgs/msg/EGORWS.msg) to be used in [EgoData.msg](perception_msgs/msg/EgoData.msg).
-2. [ISCACTR.msg](perception_msgs/msg/ISCACTR.msg), [HEXAMOTION.msg](perception_msgs/msg/HEXAMOTION.msg) and [TRAFFICLIGHT.msg](perception_msgs/msg/TRAFFICLIGHT.msg) to be used for [Objects.msg](perception_msgs/msg/Object.msg) in [ObjectList.msg](perception_msgs/msg/ObjectList.msg).
+2. [ISCACTR.msg](perception_msgs/msg/ISCACTR.msg), [HEXAMOTION.msg](perception_msgs/msg/HEXAMOTION.msg) and [HEXASTATIC.msg](perception_msgs/msg/HEXASTATIC.msg) to be used for [Objects.msg](perception_msgs/msg/Object.msg) in [ObjectList.msg](perception_msgs/msg/ObjectList.msg).
 
 A state model typically includes two types of state vectors: 
 
