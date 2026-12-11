@@ -58,7 +58,7 @@ The [ObjectList.msg](perception_msgs/msg/ObjectList.msg) contains environment pe
 
 [Detection2D](perception_msgs/msg/Detection2D.msg) extends `vision_msgs/Detection2D` with existence probability and geometric quality. [Detection2DList](perception_msgs/msg/Detection2DList.msg) groups these image-space estimates.
 
-[Detection2DListWithEvidence](perception_msgs/msg/Detection2DListWithEvidence.msg) and [ObjectListWithEvidence](perception_msgs/msg/ObjectListWithEvidence.msg) attach optional image crops, instance masks or object point clouds to individual estimates. Evidence retains its own acquisition frame and timestamp. Both paths use the shared [ObjectClassification](perception_msgs/msg/ObjectClassification.msg) catalogue, including traffic signs and lights.
+[Detection2DListWithEvidence](perception_msgs/msg/Detection2DListWithEvidence.msg) and [ObjectListWithEvidence](perception_msgs/msg/ObjectListWithEvidence.msg) attach image crops, instance masks and object point clouds to individual estimates. Multiple acquisitions of either modality may coexist; each retains its own frame and timestamp. Both paths use the shared [ObjectClassification](perception_msgs/msg/ObjectClassification.msg) catalogue, including traffic signs and lights.
 
 ## Dynamic States
 

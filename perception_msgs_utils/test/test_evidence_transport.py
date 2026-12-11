@@ -28,7 +28,7 @@ from perception_msgs_utils import (
     initialize_state, to_detection2d_array, to_detection2d_list, to_object_list, localize_detection, refine_classification,
     sanity_check_detection2d_list_with_evidence, sanity_check_object_with_evidence,
 )
-from test_evidence_access import image_detection
+from test_evidence_access import image_detection, point_cloud
 
 
 def samples():
@@ -41,6 +41,15 @@ def samples():
     pixels.width = pixels.height = 512
     pixels.step = 512 * 3
     pixels.data = bytes(range(256)) * (pixels.step * pixels.height // 256)
+    other_image = image_detection().evidence.image[0]
+    other_image.header.frame_id = 'rear_camera'
+    other_image.header.stamp.sec = 6
+    other_image.crop.header = deepcopy(other_image.header)
+    other_image.crop.data = bytes([123]) * len(other_image.crop.data)
+    image.evidence.image.append(other_image)
+    image.evidence.point_cloud = [point_cloud('front_lidar', 7), point_cloud('rear_lidar', 6)]
+    image.evidence.point_cloud[0].data = struct.pack('<f', 1.25)
+    image.evidence.point_cloud[1].data = struct.pack('<f', -2.5)
     detections = Detection2DListWithEvidence(header=deepcopy(image.detection.detection.header), detections=[image])
     metric = ObjectWithEvidence()
     initialize_state(metric.object, HEXASTATIC.MODEL_ID)
@@ -217,6 +226,14 @@ def test_cpp_publisher_to_python_subscriber():
         assert entry.detection.existence_probability == 0.9
         assert entry.detection.quality.value == 0.6
         assert bytes(entry.evidence.image[0].crop.data) == bytes([1, 2, 3])
+        assert len(entry.evidence.image) == len(entry.evidence.point_cloud) == 2
+        assert entry.evidence.image[1].header.frame_id == 'rear_camera'
+        assert entry.evidence.image[1].header.stamp.sec == 1
+        assert bytes(entry.evidence.image[1].crop.data) == bytes([4, 5, 6])
+        for i, cloud in enumerate(entry.evidence.point_cloud):
+            assert cloud.header.frame_id == f'lidar_{i}'
+            assert cloud.header.stamp.sec == i + 2
+            assert bytes(cloud.data) == struct.pack('<f', float(i + 1))
     finally:
         if process is not None:
             stop(process)

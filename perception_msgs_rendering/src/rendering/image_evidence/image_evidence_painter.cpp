@@ -255,28 +255,69 @@ QImage toQImage(const sensor_msgs::msg::Image& image, std::string* error) {
   return fail("unsupported encoding or step for '" + enc + "'");
 }
 
-void paintImageEvidence(QPainter& painter, const QRectF& target,
-                           const std::vector<ImageEvidenceAnnotation>& annotations,
-                           const ImageEvidenceStyle& style) {
+namespace {
+
+struct ImageGroup {
+  const ImageEvidence* source;
+  std::vector<const ImageEvidenceAnnotation*> items;
+  QRectF tile;
+  QRectF target;
+};
+
+std::vector<ImageGroup> imageGroups(const QRectF& target,
+                                   const std::vector<ImageEvidenceAnnotation>& annotations) {
+  if (!target.isValid() || !std::isfinite(target.x()) || !std::isfinite(target.y()) ||
+      !std::isfinite(target.right()) || !std::isfinite(target.bottom())) return {};
+  std::vector<ImageGroup> groups;
+  for (const auto& a : annotations) {
+    if (!a.detection || !a.image) continue;
+    try {
+      object_access::sanityCheckDetection2D(*a.detection);
+      object_access::sanityCheckImageEvidence(*a.image);
+    } catch (const std::exception&) {
+      continue;
+    }
+    if (isStale(*a.image, a.detection->detection) && !hasRoi(*a.image)) continue;
+    const auto group = std::find_if(groups.begin(), groups.end(), [&](const ImageGroup& g) {
+      return g.source->header == a.image->header && g.source->image_width == a.image->image_width &&
+             g.source->image_height == a.image->image_height;
+    });
+    if (group == groups.end()) groups.push_back({a.image, {&a}, {}, {}});
+    else group->items.push_back(&a);
+  }
+  if (groups.size() == 1) {
+    groups.front().tile = groups.front().target = target;
+  } else if (!groups.empty()) {
+    const size_t columns = static_cast<size_t>(std::ceil(std::sqrt(groups.size())));
+    const size_t rows = (groups.size() - 1) / columns + 1;
+    const double width = target.width() / columns, height = target.height() / rows;
+    for (size_t i = 0; i < groups.size(); ++i) {
+      groups[i].tile = QRectF(target.x() + (i % columns) * width, target.y() + (i / columns) * height, width, height);
+      groups[i].target = groups[i].tile.adjusted(2, 36, -2, -2);
+    }
+  }
+  return groups;
+}
+
+QString acquisitionName(const ImageEvidence& image) {
+  const int64_t nanoseconds = static_cast<int64_t>(image.header.stamp.sec) * 1000000000 + image.header.stamp.nanosec;
+  const int64_t magnitude = nanoseconds < 0 ? -nanoseconds : nanoseconds;
+  return QString::fromStdString(image.header.frame_id) + "\n" + (nanoseconds < 0 ? "-" : "") +
+         QString::number(magnitude / 1000000000) + "." +
+         QString::number(magnitude % 1000000000).rightJustified(9, '0') +
+         QString(" · %1×%2").arg(image.image_width).arg(image.image_height);
+}
+
+void paintAcquisition(QPainter& painter, const QRectF& target,
+                      std::vector<const ImageEvidenceAnnotation*> items, const ImageEvidenceStyle& style) {
   painter.save();
   painter.setClipRect(target, painter.hasClipping() ? Qt::IntersectClip : Qt::ReplaceClip);
   const QRectF visible = painter.clipBoundingRect().isEmpty() ? target : painter.clipBoundingRect() & target;
   painter.setRenderHint(QPainter::Antialiasing, true);
   painter.setRenderHint(QPainter::TextAntialiasing, true);
 
-  // valid annotations, drawn in order with the highlighted one on top
-  std::vector<const ImageEvidenceAnnotation*> items;
-  for (const auto& a : annotations) {
-    if (!a.entry) continue;
-    try {
-      object_access::sanityCheckDetection2D(a.entry->detection);
-      const auto& image = object_access::imageView(*a.entry);
-      if (!isStale(image, a.entry->detection.detection) || hasRoi(image)) items.push_back(&a);
-    } catch (const std::exception&) {
-    }
-  }
   std::stable_partition(items.begin(), items.end(), [](const auto* a) { return !a->highlighted; });
-  const auto view = [](const ImageEvidenceAnnotation* a) -> const ImageEvidence& { return a->entry->evidence.image.front(); };
+  const auto view = [](const ImageEvidenceAnnotation* a) -> const ImageEvidence& { return *a->image; };
 
   // layer by layer so that labels are never covered by another object's mask or box
   if (style.draw_crop) {
@@ -287,7 +328,7 @@ void paintImageEvidence(QPainter& painter, const QRectF& target,
       if (crop.isNull()) continue;
       const QRectF rect = sourceToTarget(image, target).mapRect(roiRect(image));
       painter.save();
-      painter.setOpacity(isStale(image, a->entry->detection.detection) ? style.stale_opacity : 1.0);
+      painter.setOpacity(isStale(image, a->detection->detection) ? style.stale_opacity : 1.0);
       // smooth when shrinking or slightly enlarging, crisp pixels when zoomed in
       painter.setRenderHint(QPainter::SmoothPixmapTransform, rect.width() < 2.0 * crop.width());
       painter.drawImage(rect, crop);
@@ -298,7 +339,7 @@ void paintImageEvidence(QPainter& painter, const QRectF& target,
   if (style.draw_mask) {
     for (const auto* a : items) {
       const auto& image = view(a);
-      const bool stale = isStale(image, a->entry->detection.detection);
+      const bool stale = isStale(image, a->detection->detection);
       paintMask(painter, image, sourceToTarget(image, target), a->color, style,
                 stale ? style.stale_opacity : 1.0, stale);
     }
@@ -306,7 +347,7 @@ void paintImageEvidence(QPainter& painter, const QRectF& target,
 
   for (const auto* a : items) {
     const auto& image = view(a);
-    const double opacity = isStale(image, a->entry->detection.detection) ? style.stale_opacity : 1.0;
+    const double opacity = isStale(image, a->detection->detection) ? style.stale_opacity : 1.0;
     const QTransform transform = sourceToTarget(image, target);
 
     if (style.draw_roi && hasRoi(image)) {
@@ -322,10 +363,10 @@ void paintImageEvidence(QPainter& painter, const QRectF& target,
       line_color.setAlphaF(opacity);
       QPen pen(line_color, style.box_line_width * (a->highlighted ? style.highlight_line_scale : 1.0));
       pen.setJoinStyle(Qt::MiterJoin);
-      if (isStale(image, a->entry->detection.detection)) pen.setStyle(Qt::DashLine);
+      if (isStale(image, a->detection->detection)) pen.setStyle(Qt::DashLine);
       painter.setPen(pen);
       painter.setBrush(Qt::NoBrush);
-      painter.drawPolygon(transform.map(annotationPolygon(image, a->entry->detection.detection)));
+      painter.drawPolygon(transform.map(annotationPolygon(image, a->detection->detection)));
     }
   }
 
@@ -342,14 +383,14 @@ void paintImageEvidence(QPainter& painter, const QRectF& target,
       const auto& image = view(a);
       const QSizeF size = labelSize(a->label, font);
       if (size.isEmpty()) continue;
-      const QRectF anchor = sourceToTarget(image, target).map(annotationPolygon(image, a->entry->detection.detection)).boundingRect();
+      const QRectF anchor = sourceToTarget(image, target).map(annotationPolygon(image, a->detection->detection)).boundingRect();
       rects[k] = placeLabel(anchor, visible, size, placed);
       placed.push_back(rects[k]);
     }
     for (size_t k = 0; k < items.size(); ++k) {
       const auto* a = items[k];
       if (rects[k].isEmpty()) continue;
-      const double opacity = isStale(view(a), a->entry->detection.detection) && !a->highlighted
+      const double opacity = isStale(view(a), a->detection->detection) && !a->highlighted
                                  ? style.stale_opacity : 1.0;
       paintLabel(painter, rects[k], a->label, a->color, style, opacity);
     }
@@ -358,23 +399,42 @@ void paintImageEvidence(QPainter& painter, const QRectF& target,
   painter.restore();
 }
 
+}  // namespace
+
+void paintImageEvidence(QPainter& painter, const QRectF& target,
+                        const std::vector<ImageEvidenceAnnotation>& annotations,
+                        const ImageEvidenceStyle& style) {
+  const auto groups = imageGroups(target, annotations);
+  for (const auto& group : groups) {
+    if (!group.target.isValid()) continue;
+    if (groups.size() > 1) {
+      painter.save();
+      painter.setClipRect(group.tile, Qt::IntersectClip);
+      QFont font = painter.font();
+      font.setPixelSize(12);
+      painter.setFont(font);
+      painter.setPen(Qt::white);
+      painter.drawText(group.tile.adjusted(4, 2, -4, 0), Qt::AlignTop | Qt::AlignLeft, acquisitionName(*group.source));
+      painter.restore();
+    }
+    paintAcquisition(painter, group.target, group.items, style);
+  }
+}
+
 int annotationAt(const QRectF& target, const std::vector<ImageEvidenceAnnotation>& annotations,
                  const QPointF& point) {
   int best = -1;
   double best_area = std::numeric_limits<double>::infinity();
-  for (size_t i = 0; i < annotations.size(); ++i) {
-    if (!annotations[i].entry) continue;
-    try {
-      object_access::sanityCheckDetection2D(annotations[i].entry->detection);
-      const auto& image = object_access::imageView(*annotations[i].entry);
-      const QPolygonF box = sourceToTarget(image, target).map(annotationPolygon(image, annotations[i].entry->detection.detection));
+  for (const auto& group : imageGroups(target, annotations)) {
+    if (!group.target.isValid() || !group.target.contains(point)) continue;
+    for (const auto* a : group.items) {
+      const QPolygonF box = sourceToTarget(*a->image, group.target).map(annotationPolygon(*a->image, a->detection->detection));
       const QRectF bounds = box.boundingRect();
       const double area = bounds.width() * bounds.height();
       if (area < best_area && box.containsPoint(point, Qt::OddEvenFill)) {
-        best = static_cast<int>(i);
+        best = static_cast<int>(a - annotations.data());
         best_area = area;
       }
-    } catch (const std::exception&) {
     }
   }
   return best;

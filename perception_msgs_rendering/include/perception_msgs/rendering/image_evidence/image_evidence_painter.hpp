@@ -14,7 +14,8 @@
 #include <QRectF>
 #include <QString>
 
-#include <perception_msgs/msg/detection2_d_with_evidence.hpp>
+#include <perception_msgs/msg/detection2_d.hpp>
+#include <perception_msgs/msg/image_evidence.hpp>
 #include <sensor_msgs/msg/image.hpp>
 
 namespace perception_msgs {
@@ -46,7 +47,8 @@ struct ImageEvidenceStyle {
 
 /** @brief One image evidence to draw, with its precomputed appearance. */
 struct ImageEvidenceAnnotation {
-  const perception_msgs::msg::Detection2DWithEvidence* entry = nullptr;
+  const perception_msgs::msg::Detection2D* detection = nullptr;
+  const perception_msgs::msg::ImageEvidence* image = nullptr;
   QColor color;
   QString label;
   bool highlighted = false;  ///< drawn on top with thicker lines, e.g. when hovered
@@ -61,12 +63,14 @@ struct ImageEvidenceAnnotation {
 QImage toQImage(const sensor_msgs::msg::Image& image, std::string* error = nullptr);
 
 /**
- * @brief Paint annotations into @p target.
+ * @brief Paint annotations into @p target, separating image acquisitions into tiles.
  *
  * Image evidence geometry is defined in source image pixels (image_width x image_height); each annotation
  * is scaled from its own source size onto @p target, so the canvas may have any resolution. Drawing is clipped
  * to @p target and the painter's current clip; labels are placed inside that visible area without overlapping.
  * When evidence and detection headers differ, draw its ROI instead of the current box and fade the evidence.
+ * Images with different acquisition headers or source dimensions occupy separate labeled tiles.
+ * A single acquisition uses the entire target without a tile header.
  */
 void paintImageEvidence(QPainter& painter, const QRectF& target,
                            const std::vector<ImageEvidenceAnnotation>& annotations,

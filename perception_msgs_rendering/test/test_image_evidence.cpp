@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include <gtest/gtest.h>
+#include <limits>
 #include <QApplication>
 #include <QPainter>
 #include <perception_msgs/rendering/image_evidence/image_evidence_painter.hpp>
@@ -33,7 +34,8 @@ TEST(ImageEvidence, CropMaskBoxAndHitTesting) {
   image.mask.data.assign(64, 0);
   image.mask.data[3 * 8 + 3] = 255;
   ImageEvidenceAnnotation annotation;
-  annotation.entry = &entry;
+  annotation.detection = &entry.detection;
+  annotation.image = &entry.evidence.image.front();
   annotation.color = Qt::red;
   annotation.label = "speed limit 100";
   QImage canvas(128, 128, QImage::Format_ARGB32);
@@ -66,7 +68,7 @@ TEST(ImageEvidence, MalformedPixelsAndAnnotationsAreRejectedWithoutCrashing) {
   EXPECT_TRUE(toQImage(malformed).isNull());  // reject before uint32 stride multiplication can overflow
   msg::Detection2DWithEvidence invalid;
   ImageEvidenceAnnotation annotation;
-  annotation.entry = &invalid;
+  annotation.detection = &invalid.detection;
   QImage canvas(64, 64, QImage::Format_ARGB32);
   QPainter painter(&canvas);
   EXPECT_NO_THROW(paintImageEvidence(painter, canvas.rect(), {annotation}, ImageEvidenceStyle()));
@@ -96,7 +98,8 @@ TEST(ImageEvidence, DifferentAcquisitionUsesRoiInsteadOfCurrentBox) {
       pixels.step = mask_only ? 2 : 6;
       pixels.data.assign(pixels.step * pixels.height, mask_only ? 255 : 100);
       ImageEvidenceAnnotation annotation;
-      annotation.entry = &entry;
+      annotation.detection = &entry.detection;
+      annotation.image = &entry.evidence.image.front();
       annotation.color = Qt::red;
       ImageEvidenceStyle style;
       style.draw_crop = true;
@@ -114,6 +117,86 @@ TEST(ImageEvidence, DifferentAcquisitionUsesRoiInsteadOfCurrentBox) {
       EXPECT_EQ(annotationAt(canvas.rect(), {annotation}, QPointF(70, 70)), 0);
     }
   }
+}
+
+TEST(ImageEvidence, MultipleAcquisitionsHaveSeparateTilesAndConsistentHitTesting) {
+  msg::Detection2D detection;
+  detection.detection.header.frame_id = "camera";
+  detection.detection.bbox.center.position.x = detection.detection.bbox.center.position.y = 5;
+  detection.detection.bbox.size_x = detection.detection.bbox.size_y = 10;
+  std::vector<msg::ImageEvidence> images(4);
+  for (auto& image : images) {
+    image.header = detection.detection.header;
+    image.image_width = image.image_height = image.roi.width = image.roi.height = 10;
+    image.crop.header = image.header;
+    image.crop.width = image.crop.height = 1;
+    image.crop.step = 3;
+    image.crop.encoding = "rgb8";
+    image.crop.data = {200, 0, 0};
+  }
+  // Each difference denotes a separate source image, even within the same detection.
+  images[1].header.frame_id = "other_camera";
+  images[2].header.stamp.sec = -1;
+  images[2].header.stamp.nanosec = 999999999;
+  images[3].image_width = 20;
+  images[3].roi.width = 20;
+  images[3].crop.data = {0, 200, 0};
+  std::vector<ImageEvidenceAnnotation> annotations;
+  for (auto& image : images) {
+    image.crop.header = image.header;
+    ImageEvidenceAnnotation a;
+    a.detection = &detection;
+    a.image = &image;
+    annotations.push_back(a);
+  }
+  ImageEvidenceStyle style;
+  style.draw_crop = true;
+  style.draw_box = style.draw_mask = style.draw_label = false;
+  style.stale_opacity = 1.0;
+  QImage canvas(400, 300, QImage::Format_ARGB32);
+  canvas.fill(Qt::black);
+  QPainter painter(&canvas);
+  paintImageEvidence(painter, canvas.rect(), annotations, style);
+  painter.end();
+  for (int i = 0; i < 4; ++i) {
+    const QPointF point(i == 3 ? 250 : 100 + (i % 2) * 200, 90 + (i / 2) * 150);
+    EXPECT_EQ(canvas.pixelColor(point.toPoint()), i == 3 ? QColor(0, 200, 0) : QColor(200, 0, 0));
+    EXPECT_EQ(annotationAt(canvas.rect(), annotations, point), i);
+  }
+  EXPECT_EQ(annotationAt(canvas.rect(), annotations, QPointF(100, 10)), -1);  // tile header
+  EXPECT_EQ(annotationAt(canvas.rect(), annotations, QPointF(-1, 90)), -1);
+  EXPECT_TRUE(canvas.save("/tmp/perception-multiple-acquisitions.png"));
+}
+
+TEST(ImageEvidence, SameAcquisitionSharesCanvasAndMalformedSelectionsAreSkipped) {
+  msg::Detection2D detection;
+  detection.detection.header.frame_id = "camera";
+  detection.detection.bbox.center.position.x = detection.detection.bbox.center.position.y = 5;
+  detection.detection.bbox.size_x = detection.detection.bbox.size_y = 2;
+  msg::ImageEvidence image;
+  image.header = detection.detection.header;
+  image.image_width = image.image_height = 10;
+  ImageEvidenceAnnotation first;
+  first.detection = &detection;
+  first.image = &image;
+  auto second = first;
+  msg::ImageEvidence malformed = image;
+  malformed.image_width = 0;
+  auto invalid = first;
+  invalid.image = &malformed;
+  std::vector<ImageEvidenceAnnotation> annotations{invalid, first, second, {}};
+  EXPECT_EQ(annotationAt(QRectF(0, 0, 100, 100), annotations, QPointF(50, 50)), 1);
+  EXPECT_EQ(annotationAt(QRectF(0, 0, 100, 100), annotations, QPointF(25, 50)), -1);
+  QImage canvas(100, 100, QImage::Format_ARGB32);
+  canvas.fill(Qt::black);
+  QPainter painter(&canvas);
+  for (const QRectF target : {QRectF(), QRectF(0, 0, -1, 10),
+                            QRectF(0, 0, std::numeric_limits<double>::infinity(), 10)}) {
+    EXPECT_NO_THROW(paintImageEvidence(painter, target, annotations, ImageEvidenceStyle()));
+    EXPECT_EQ(annotationAt(target, annotations, QPointF(50, 50)), -1);
+  }
+  painter.end();
+  EXPECT_EQ(canvas.pixelColor(50, 50), QColor(Qt::black));
 }
 
 TEST(ImageEvidence, PackedYuvUsesBothLuminanceValuesAndRejectsIncompletePairs) {

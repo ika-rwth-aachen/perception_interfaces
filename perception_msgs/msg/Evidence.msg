@@ -1,4 +1,5 @@
-# Supporting sensor data for a particular detection. At most one modality is populated.
-# Both empty means no evidence. Each payload retains its acquisition frame and timestamp.
-ImageEvidence[<=1] image
-sensor_msgs/PointCloud2[<=1] point_cloud
+# Supporting sensor data for the same detection/object, possibly from several acquisitions.
+# Both lists are independent and may be empty; matching indices do not imply pairing.
+# Each payload retains its acquisition frame and timestamp; these may differ between entries.
+ImageEvidence[] image
+sensor_msgs/PointCloud2[] point_cloud

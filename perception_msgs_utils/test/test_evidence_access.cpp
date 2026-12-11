@@ -128,11 +128,10 @@ TEST(Evidence, OptionalPayloadAndScoresAreDistinct) {
   EXPECT_THROW(sanityCheckDetection2DWithEvidence(entry), std::invalid_argument);
 }
 
-TEST(Evidence, OneModalityAndValidCloudFields) {
+TEST(Evidence, ImageAndCloudEvidenceAreValidatedIndependently) {
   auto entry = imageDetection();
   entry.evidence.point_cloud.emplace_back();
   EXPECT_THROW(sanityCheckEvidence(entry.evidence), std::invalid_argument);
-  entry.evidence.image.clear();
   auto& cloud = entry.evidence.point_cloud.front();
   cloud.header.frame_id = "lidar";
   cloud.width = 1;
@@ -148,6 +147,57 @@ TEST(Evidence, OneModalityAndValidCloudFields) {
   EXPECT_NO_THROW(sanityCheckDetection2DWithEvidence(entry));
   cloud.fields.front().offset = 1;
   EXPECT_THROW(sanityCheckEvidence(entry.evidence), std::invalid_argument);
+}
+
+TEST(Evidence, MultipleAcquisitionsSurviveLocalizationAndValidationChecksEveryEntry) {
+  auto source = imageDetection();
+  const auto image = source.evidence.image.front();
+  for (size_t images : {0u, 1u, 2u, 5u}) {
+    for (size_t clouds : {0u, 1u, 2u, 5u}) {
+      source.evidence.image.assign(images, image);
+      source.evidence.point_cloud.clear();
+      for (size_t i = 0; i < images; ++i) {
+        auto& acquisition = source.evidence.image[i];
+        acquisition.header.frame_id = "camera_" + std::to_string(i);
+        acquisition.header.stamp.sec += i;
+        acquisition.crop.header = acquisition.header;
+      }
+      for (size_t i = 0; i < clouds; ++i) {
+        sensor_msgs::msg::PointCloud2 cloud;
+        cloud.header.frame_id = "lidar_" + std::to_string(i);
+        cloud.header.stamp.sec = i + 10;
+        cloud.width = cloud.height = 1;
+        cloud.point_step = cloud.row_step = 4;
+        cloud.data.assign(4, i);
+        sensor_msgs::msg::PointField field;
+        field.name = "x";
+        field.datatype = sensor_msgs::msg::PointField::FLOAT32;
+        field.count = 1;
+        cloud.fields.push_back(field);
+        source.evidence.point_cloud.push_back(cloud);
+      }
+      ASSERT_NO_THROW(sanityCheckDetection2DWithEvidence(source));
+      Object object;
+      initializeState(object, HEXASTATIC::MODEL_ID);
+      object.state.header.frame_id = "map";
+      auto localized = localizeDetection(source, object);
+      EXPECT_EQ(localized.evidence, source.evidence);
+      if (images) {
+        localized.evidence.image.back().crop.data[0] = 123;
+        EXPECT_EQ(source.evidence.image.back().crop.data[0], 0);
+        auto invalid = source.evidence;
+        invalid.image.back().crop.step = 1;
+        EXPECT_THROW(sanityCheckEvidence(invalid), std::invalid_argument);
+      }
+      if (clouds) {
+        localized.evidence.point_cloud.back().data[0] = 123;
+        EXPECT_NE(source.evidence.point_cloud.back().data[0], 123);
+        auto invalid = source.evidence;
+        invalid.point_cloud.back().fields.front().offset = 1;
+        EXPECT_THROW(sanityCheckEvidence(invalid), std::invalid_argument);
+      }
+    }
+  }
 }
 
 TEST(Evidence, StandardConversionPreservesSemanticScoresAndIsIndependent) {
@@ -474,7 +524,27 @@ TEST(Evidence, ImageViewsWorkForBothWrappersAndIgnoreEstimateChanges) {
   metric.evidence.image.front().crop.step = 1;
   EXPECT_THROW(imageView(metric), std::invalid_argument);
   source.evidence.point_cloud.emplace_back();
+  EXPECT_NO_THROW(imageView(source));  // Only the selected image is validated.
+}
+
+TEST(Evidence, IndexedImageViewsSelectAcquisitionsWithoutCopying) {
+  auto source = imageDetection();
+  source.evidence.image.push_back(source.evidence.image.front());
+  source.evidence.image.back().header.frame_id = "other_camera";
+  source.evidence.image.back().crop.header = source.evidence.image.back().header;
+  ObjectWithEvidence metric;
+  metric.evidence = source.evidence;
   EXPECT_THROW(imageView(source), std::invalid_argument);
+  EXPECT_THROW(imageView(metric), std::invalid_argument);
+  EXPECT_EQ(&imageView(source, 1), &source.evidence.image[1]);
+  EXPECT_EQ(&imageView(metric, 1), &metric.evidence.image[1]);
+  EXPECT_EQ(&imageView(source.evidence, 0), &source.evidence.image[0]);
+  EXPECT_THROW(imageView(source, 2), std::out_of_range);
+  EXPECT_THROW(imageView(source, std::numeric_limits<size_t>::max()), std::out_of_range);
+  EXPECT_THROW(imageView(Evidence(), 0), std::out_of_range);
+  source.evidence.image[0].crop.step = 1;
+  EXPECT_THROW(imageView(source, 0), std::invalid_argument);
+  EXPECT_NO_THROW(imageView(source, 1));
 }
 
 TEST(Evidence, PlainLocalizationMatchesEnrichedLocalization) {

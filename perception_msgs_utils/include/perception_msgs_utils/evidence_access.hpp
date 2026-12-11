@@ -136,8 +136,6 @@ inline void sanityCheckImageEvidence(const msg::ImageEvidence& image) {
 }
 
 inline void sanityCheckEvidence(const msg::Evidence& evidence) {
-  if (evidence.image.size() + evidence.point_cloud.size() > 1)
-    throw std::invalid_argument("Evidence supports at most one modality");
   for (const auto& image : evidence.image) sanityCheckImageEvidence(image);
   for (const auto& cloud : evidence.point_cloud) {
     detail::checkDetectionHeader(cloud.header);
@@ -274,10 +272,16 @@ inline const msg::ImageEvidence& imageView(const msg::ImageEvidence& image) {
   return image;
 }
 
+/** Select an image acquisition by index; other evidence entries are not inspected. */
+inline const msg::ImageEvidence& imageView(const msg::Evidence& evidence, size_t index) {
+  return imageView(evidence.image.at(index));
+}
+
+/** Access without an index requires one image; any number of point clouds may coexist. */
 inline const msg::ImageEvidence& imageView(const msg::Evidence& evidence) {
-  if (evidence.image.size() != 1 || !evidence.point_cloud.empty())
-    throw std::invalid_argument("Image view requires exactly one image evidence modality");
-  return imageView(evidence.image.front());
+  if (evidence.image.size() != 1)
+    throw std::invalid_argument("Image view requires one image or an explicit index");
+  return imageView(evidence, 0);
 }
 
 inline const msg::ImageEvidence& imageView(const msg::Detection2DWithEvidence& entry) {
@@ -286,6 +290,14 @@ inline const msg::ImageEvidence& imageView(const msg::Detection2DWithEvidence& e
 
 inline const msg::ImageEvidence& imageView(const msg::ObjectWithEvidence& entry) {
   return imageView(entry.evidence);
+}
+
+inline const msg::ImageEvidence& imageView(const msg::Detection2DWithEvidence& entry, size_t index) {
+  return imageView(entry.evidence, index);
+}
+
+inline const msg::ImageEvidence& imageView(const msg::ObjectWithEvidence& entry, size_t index) {
+  return imageView(entry.evidence, index);
 }
 
 /** Extract a plain list for existing consumers, omitting acquisition data. */

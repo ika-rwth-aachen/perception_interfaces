@@ -115,9 +115,7 @@ def sanity_check_image_evidence(image: ImageEvidence) -> None:
 
 
 def sanity_check_evidence(evidence: Evidence) -> None:
-    """Validate optional single-modality evidence and the mapping of pixels to their source ROI."""
-    if len(evidence.image) + len(evidence.point_cloud) > 1:
-        raise ValueError('Evidence supports at most one modality')
+    """Validate each independent image or point-cloud acquisition."""
     for image in evidence.image:
         sanity_check_image_evidence(image)
     for cloud in evidence.point_cloud:

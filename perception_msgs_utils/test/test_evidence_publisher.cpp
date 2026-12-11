@@ -48,6 +48,26 @@ int main(int argc, char** argv) {
   image.crop.step = 3;
   image.crop.encoding = "rgb8";
   image.crop.data = {1, 2, 3};
+  auto other_image = image;
+  other_image.header.frame_id = "rear_camera";
+  other_image.header.stamp.sec = 1;
+  other_image.crop.header = other_image.header;
+  other_image.crop.data = {4, 5, 6};
+  entry.evidence.image.push_back(other_image);
+  for (int i = 0; i < 2; ++i) {
+    sensor_msgs::msg::PointCloud2 cloud;
+    cloud.header.frame_id = "lidar_" + std::to_string(i);
+    cloud.header.stamp.sec = i + 2;
+    cloud.width = cloud.height = 1;
+    cloud.point_step = cloud.row_step = 4;
+    sensor_msgs::msg::PointField field;
+    field.name = "x";
+    field.datatype = sensor_msgs::msg::PointField::FLOAT32;
+    field.count = 1;
+    cloud.fields.push_back(field);
+    cloud.data = {0, 0, static_cast<uint8_t>(i == 0 ? 128 : 0), static_cast<uint8_t>(i == 0 ? 63 : 64)};
+    entry.evidence.point_cloud.push_back(cloud);
+  }
   perception_msgs::object_access::sanityCheckDetection2DListWithEvidence(list);
   auto timer = node->create_wall_timer(std::chrono::milliseconds(100), [&]() { publisher->publish(list); });
   rclcpp::spin(node);

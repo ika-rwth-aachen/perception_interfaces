@@ -106,7 +106,16 @@ def test_evidence_keeps_acquisition_while_metric_object_is_transformed():
     image.header.stamp.sec = 7
     image.image_width = image.image_height = 1
     image.roi.width = image.roi.height = 1
-    entry.evidence.image = [image]
+    entry.evidence.image = [copy.deepcopy(image) for _ in range(3)]
+    from sensor_msgs.msg import PointCloud2, PointField
+    entry.evidence.point_cloud = [PointCloud2(
+        width=1, height=1, point_step=4, row_step=4, data=bytes([i]) * 4,
+        fields=[PointField(name='x', datatype=PointField.FLOAT32, count=1)]) for i in range(3)]
+    for i, acquisition in enumerate(entry.evidence.image):
+        acquisition.header.frame_id = f'camera_{i}'
+        acquisition.header.stamp.sec += i
+        entry.evidence.point_cloud[i].header.frame_id = f'lidar_{i}'
+        entry.evidence.point_cloud[i].header.stamp.sec = 10 + i
     objects = ObjectListWithEvidence(objects=[entry])
     objects.header.frame_id = 'base_link'
     original = copy.deepcopy(objects)
@@ -120,6 +129,9 @@ def test_evidence_keeps_acquisition_while_metric_object_is_transformed():
     assert get_x(output.objects[0].object) == pytest.approx(10.0)
     assert output.objects[0].evidence == entry.evidence
     assert output.objects[0].object.existence_probability == pytest.approx(0.9)
+    assert objects == original
+    output.objects[0].evidence.point_cloud[-1].data[0] = 123
+    output.objects[0].evidence.image[-1].header.frame_id = 'changed'
     assert objects == original
 
 

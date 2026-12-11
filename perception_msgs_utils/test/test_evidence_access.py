@@ -45,6 +45,52 @@ def image_detection():
     return entry
 
 
+def point_cloud(frame='lidar', stamp=10):
+    cloud = PointCloud2()
+    cloud.header.frame_id, cloud.header.stamp.sec = frame, stamp
+    cloud.width = cloud.height = 1
+    cloud.point_step = cloud.row_step = 4
+    cloud.data = bytes(4)
+    cloud.fields = [PointField(name='x', offset=0, datatype=PointField.FLOAT32, count=1)]
+    return cloud
+
+
+@pytest.mark.parametrize('images', [0, 1, 2, 5])
+@pytest.mark.parametrize('clouds', [0, 1, 2, 5])
+def test_multiple_acquisitions_survive_serialization_localization_and_copy_independently(images, clouds):
+    from perception_msgs.msg import HEXASTATIC
+    entry = image_detection()
+    image = entry.evidence.image[0]
+    entry.evidence.image = [deepcopy(image) for _ in range(images)]
+    for i, acquisition in enumerate(entry.evidence.image):
+        acquisition.header.frame_id = f'camera_{i}'
+        acquisition.header.stamp.sec += i
+        acquisition.crop.header = deepcopy(acquisition.header)
+    entry.evidence.point_cloud = [point_cloud(f'lidar_{i}', 10 + i) for i in range(clouds)]
+    sanity_check_detection2d_with_evidence(entry)
+    assert deserialize_message(serialize_message(entry), Detection2DWithEvidence) == entry
+    obj = Object()
+    initialize_state(obj, HEXASTATIC.MODEL_ID)
+    obj.state.header.frame_id = 'map'
+    localized = localize_detection(entry, obj)
+    assert localized.evidence == entry.evidence
+    for payload in ('image', 'point_cloud'):
+        if not getattr(entry.evidence, payload):
+            continue
+        last = getattr(localized.evidence, payload)[-1]
+        if payload == 'image':
+            last.crop.data[0] = 123
+            assert entry.evidence.image[-1].crop.data[0] == 0
+            last.crop.step = 1
+        else:
+            last.data[0] = 123
+            assert entry.evidence.point_cloud[-1].data[0] == 0
+            last.fields[0].offset = 1
+        with pytest.raises(ValueError):
+            sanity_check_evidence(localized.evidence)
+        localized.evidence = deepcopy(entry.evidence)
+
+
 def test_stationary_geometry_supports_pose_dimensions_and_covariance():
     import perception_msgs_utils as access
     from perception_msgs.msg import HEXASTATIC
@@ -168,13 +214,7 @@ def test_quality_requires_metric_and_valid_value(metric, value):
 
 def test_cloud_evidence_on_image_detection():
     entry = image_detection()
-    entry.evidence.image = []
-    cloud = PointCloud2()
-    cloud.header.frame_id = 'lidar'
-    cloud.width = cloud.height = 1
-    cloud.point_step = cloud.row_step = 4
-    cloud.data = bytes(4)
-    cloud.fields = [PointField(name='x', offset=0, datatype=PointField.FLOAT32, count=1)]
+    cloud = point_cloud()
     entry.evidence.point_cloud = [cloud]
     sanity_check_detection2d_with_evidence(entry)
     cloud.fields[0].offset = 1

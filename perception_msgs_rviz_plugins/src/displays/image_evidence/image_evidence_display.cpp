@@ -39,7 +39,7 @@ void ImageEvidenceDisplay::processMessage(msg::Detection2DListWithEvidence::Cons
       if (entry.evidence.image.empty()) continue;
       // Each annotation retains a pointer into this immutable message during painting.
       ImageEvidenceAnnotation annotation;
-      annotation.entry = &entry;
+      annotation.detection = &entry.detection;
       annotation.color = QColor(80, 220, 100);
       annotation.label = QString::fromStdString(entry.detection.detection.id);
       if (!entry.detection.detection.results.empty()) {
@@ -50,7 +50,10 @@ void ImageEvidenceDisplay::processMessage(msg::Detection2DListWithEvidence::Cons
         annotation.label += QString(" %1").arg(best.probability, 0, 'f', 2);
         annotation.color = defaultClassificationColor(best.type);
       }
-      annotations.push_back(annotation);
+      for (const auto& image : entry.evidence.image) {
+        annotation.image = &image;
+        annotations.push_back(annotation);
+      }
     } catch (const std::exception& exception) {
       error = exception.what();  // Skip invalid entries; a malformed publisher cannot crash the display.
     }
