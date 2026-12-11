@@ -8,6 +8,7 @@
 #include <rviz_common/display.hpp>
 #include <perception_msgs/displays/traffic_light/traffic_light_display.hpp>
 #include <perception_msgs/displays/traffic_sign/traffic_sign_display.hpp>
+#include <perception_msgs/displays/ego_data_overlay/ego_data_overlay_display.hpp>
 #include <limits>
 
 class TestTrafficLightDisplay : public perception_msgs::displays::TrafficLightDisplay {
@@ -46,6 +47,31 @@ TEST(EvidencePlugins, TrafficLightsIgnoreOtherCategoriesInMixedLists) {
 
 TEST(EvidencePlugins, TrafficSignsIgnoreOtherCategoriesInMixedLists) {
   checkMixedListValidation<TestTrafficSignDisplay>(perception_msgs::msg::ObjectClassification::TRAFFIC_SIGN_STOP);
+}
+
+class TestEgoDataOverlay : public perception_msgs::displays::EgoDataOverlay {
+ public:
+  using EgoDataOverlay::onEnable;
+  using EgoDataOverlay::onDisable;
+  int subscriptions = 0;
+  int unsubscriptions = 0;
+  int resets = 0;
+
+ protected:
+  void subscribe() override { ++subscriptions; }
+  void unsubscribe() override { ++unsubscriptions; }
+  void reset() override { ++resets; }
+};
+
+TEST(EvidencePlugins, EgoOverlayManagesSubscriptionsWhenToggled) {
+  TestEgoDataOverlay display;
+  for (int cycle = 1; cycle <= 2; ++cycle) {
+    display.onEnable();
+    EXPECT_EQ(display.subscriptions, cycle);
+    display.onDisable();
+    EXPECT_EQ(display.unsubscriptions, cycle);
+    EXPECT_EQ(display.resets, cycle);
+  }
 }
 
 TEST(EvidencePlugins, NewAndLegacyDisplaysCanBeLoaded) {

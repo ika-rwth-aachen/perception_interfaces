@@ -31,7 +31,7 @@
   <depend>pluginlib</depend>
   <depend>rclcpp</depend>
   <depend>rviz_2d_overlay_msgs</depend>
-  <depend>rviz_2d_overlay_plugins</depend>
+  <depend version_gte="1.4.3">rviz_2d_overlay_plugins</depend>
   <depend>rviz_common</depend>
   <depend>rviz_default_plugins</depend>
   <depend>rviz_rendering</depend>
