@@ -9,6 +9,7 @@
 #include <perception_msgs/msg/ego_data.hpp>
 #include <perception_msgs/msg/object_list.hpp>
 #include <perception_msgs/msg/object.hpp>
+#include <perception_msgs/msg/object_list_with_evidence.hpp>
 #include <perception_msgs_utils/object_access.hpp>
 #include <tf2/convert.hpp>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
@@ -85,6 +86,22 @@ namespace tf2 {
   }
 
   template <>
+  inline void doTransform(const ObjectWithEvidence& obj_in, ObjectWithEvidence& obj_out,
+                          const gm::TransformStamped& transform) {
+    obj_out = obj_in;
+    doTransform(obj_in.object, obj_out.object, transform);
+  }
+
+  template <>
+  inline void doTransform(const ObjectListWithEvidence& list_in, ObjectListWithEvidence& list_out,
+                          const gm::TransformStamped& transform) {
+    list_out = list_in;
+    list_out.header = transform.header;
+    for (size_t i = 0; i < list_in.objects.size(); ++i)
+      doTransform(list_in.objects[i], list_out.objects[i], transform);
+  }
+
+  template <>
   inline void doTransform(const EgoData& ego_in, EgoData& ego_out, const gm::TransformStamped& transform) {
 
     ego_out = ego_in;
@@ -122,6 +139,14 @@ namespace tf2 {
     tf2::TimePoint t = tf2_perception_msgs::stampToTime(ego.header.stamp);
     return t;
   }
+  template <>
+  inline tf2::TimePoint getTimestamp(const ObjectWithEvidence& obj) {
+    return getTimestamp(obj.object);
+  }
+  template <>
+  inline tf2::TimePoint getTimestamp(const ObjectListWithEvidence& list) {
+    return tf2_perception_msgs::stampToTime(list.header.stamp);
+  }
 
   template <>
   inline std::string getFrameId(const ObjectState& state) {
@@ -138,5 +163,13 @@ namespace tf2 {
   template <>
   inline std::string getFrameId(const EgoData& ego) {
     return ego.header.frame_id;
+  }
+  template <>
+  inline std::string getFrameId(const ObjectWithEvidence& obj) {
+    return getFrameId(obj.object);
+  }
+  template <>
+  inline std::string getFrameId(const ObjectListWithEvidence& list) {
+    return list.header.frame_id;
   }
 }

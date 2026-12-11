@@ -16,8 +16,8 @@ find_package(ament_cmake REQUIRED)
 # further dependencies manually.
 # find_package(<dependency> REQUIRED)
 find_package(geometry_msgs REQUIRED)
-find_package(perception_msgs REQUIRED)
-find_package(perception_msgs_utils REQUIRED)
+find_package(perception_msgs 1.3.0 REQUIRED)
+find_package(perception_msgs_utils 1.3.0 REQUIRED)
 find_package(rviz_common REQUIRED)
 find_package(rviz_ogre_vendor REQUIRED)
 find_package(rviz_rendering REQUIRED)
@@ -39,6 +39,8 @@ register_rviz_ogre_media_exports(
 add_library(${PROJECT_NAME} SHARED
   src/rendering/object_state/object_state.cpp
   src/rendering/traffic_light/traffic_light.cpp
+  src/rendering/traffic_sign/traffic_sign.cpp
+  src/rendering/image_evidence/image_evidence_painter.cpp
 )
 
 target_link_libraries(${PROJECT_NAME} PUBLIC
@@ -64,6 +66,7 @@ ament_target_dependencies(${PROJECT_NAME}
 if(NOT ROS_DISTRO STREQUAL "humble"
     AND NOT ROS_DISTRO STREQUAL "jazzy")
   ament_target_dependencies(${PROJECT_NAME} PUBLIC resource_retriever)
+  ament_export_dependencies(resource_retriever)
 endif()
 
 ament_export_dependencies(
@@ -96,6 +99,10 @@ install(
 )
 
 if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_image_evidence test/test_image_evidence.cpp)
+  target_link_libraries(test_image_evidence ${PROJECT_NAME} Qt5::Widgets)
+  set_tests_properties(test_image_evidence PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
   #find_package(ament_lint_auto REQUIRED)
   # the following line skips the linter which checks for copyrights
   # comment the line when a copyright and license is added to all source files

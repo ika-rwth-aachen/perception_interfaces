@@ -35,12 +35,10 @@ namespace rendering {
 class TrafficLight {
  public:
   /**
-   * @brief Construct a new Object State object
-   * 
-   * @param classification_color_map mapping of object classification to Ogre::ColourValue to set different colours with reference to objec classification
-   * @param text_color color to visualize the text
-   * @param scene_manager 
-   * @param parent_node 
+   * @brief Construct a traffic-light visualization.
+   *
+   * @param scene_manager
+   * @param parent_node
    */
   TrafficLight(Ogre::SceneManager* scene_manager, Ogre::SceneNode* parent_node = 0);
 
@@ -61,7 +59,7 @@ class TrafficLight {
   void setVisualizeType(const bool& val);
 
   /**
-   * @brief Set type of traffic light
+   * @brief Render the traffic-light classification label
    * 
    * @param state the ObjectState to set
    */
@@ -77,13 +75,6 @@ class TrafficLight {
   void setObjectStateVizDefault(const perception_msgs::msg::ObjectState& state);
 
   /**
-   * @brief Generate std::string from type
-   * 
-   * @param text 
-   */
-  void typeToText(const perception_msgs::msg::ObjectState& state, std::string& text);
-
-  /**
    * @brief Set the Scene Node Pose of state-object
    * 
    * @param state 
@@ -96,8 +87,6 @@ class TrafficLight {
   std::shared_ptr<rviz_rendering::Shape> sphere_;
   std::shared_ptr<rviz_rendering::MovableText> text_;
 
-  perception_msgs::msg::ObjectState object_state_;
-  Ogre::ColourValue state_color_;
   Ogre::ColourValue color;
   bool visualize_type_ = true;
 };

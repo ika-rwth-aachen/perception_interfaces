@@ -14,7 +14,7 @@ from .constants import (
     EGORWS_MODEL_ID, EGORWS_CONTINUOUS_STATE_SIZE, EGORWS_DISCRETE_STATE_SIZE,
     ISCACTR_MODEL_ID, ISCACTR_CONTINUOUS_STATE_SIZE, ISCACTR_DISCRETE_STATE_SIZE,
     HEXAMOTION_MODEL_ID, HEXAMOTION_CONTINUOUS_STATE_SIZE, HEXAMOTION_DISCRETE_STATE_SIZE,
-    TRAFFICLIGHT_MODEL_ID, TRAFFICLIGHT_CONTINUOUS_STATE_SIZE, TRAFFICLIGHT_DISCRETE_STATE_SIZE,
+    HEXASTATIC_MODEL_ID, HEXASTATIC_CONTINUOUS_STATE_SIZE, HEXASTATIC_DISCRETE_STATE_SIZE,
     CONTINUOUS_STATE_COVARIANCE_UNKNOWN
 )
 
@@ -49,8 +49,8 @@ def get_continuous_state_size(obj: Union[T, int]) -> int:
             return ISCACTR_CONTINUOUS_STATE_SIZE
         elif model_id == HEXAMOTION_MODEL_ID:
             return HEXAMOTION_CONTINUOUS_STATE_SIZE
-        elif model_id == TRAFFICLIGHT_MODEL_ID:
-            return TRAFFICLIGHT_CONTINUOUS_STATE_SIZE
+        elif model_id == HEXASTATIC_MODEL_ID:
+            return HEXASTATIC_CONTINUOUS_STATE_SIZE
         else:
             raise UnknownModelError(f"Unknown model ID: {model_id}")
     else:
@@ -81,8 +81,8 @@ def get_discrete_state_size(obj: Union[T, int]) -> int:
             return ISCACTR_DISCRETE_STATE_SIZE
         elif model_id == HEXAMOTION_MODEL_ID:
             return HEXAMOTION_DISCRETE_STATE_SIZE
-        elif model_id == TRAFFICLIGHT_MODEL_ID:
-            return TRAFFICLIGHT_DISCRETE_STATE_SIZE
+        elif model_id == HEXASTATIC_MODEL_ID:
+            return HEXASTATIC_DISCRETE_STATE_SIZE
         else:
             raise UnknownModelError(f"Unknown model ID: {model_id}")
     else:

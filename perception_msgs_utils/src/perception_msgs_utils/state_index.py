@@ -7,12 +7,11 @@ Object state vector indices based on state model.
 This module provides functions to get indices into state vectors based on the model type.
 """
 
-from typing import Dict, Set
 from .constants import (
     EGO_MODEL_ID, EGORWS_MODEL_ID, ISCACTR_MODEL_ID,
-    HEXAMOTION_MODEL_ID, TRAFFICLIGHT_MODEL_ID
+    HEXAMOTION_MODEL_ID, HEXASTATIC_MODEL_ID
 )
-from perception_msgs.msg import EGO, EGORWS, ISCACTR, HEXAMOTION, TRAFFICLIGHT
+from perception_msgs.msg import EGO, EGORWS, ISCACTR, HEXAMOTION, HEXASTATIC
 
 class UnknownStateEntryError(Exception):
     """Exception raised when a state entry is not supported by a model."""
@@ -111,96 +110,53 @@ _HEXAMOTION_DISCRETE_INDICES = {
     'reverse_light': HEXAMOTION.REVERSE_LIGHT
 }
 
-_TRAFFICLIGHT_INDICES = {
-    'x': TRAFFICLIGHT.X,
-    'y': TRAFFICLIGHT.Y,
-    'z': TRAFFICLIGHT.Z
+_HEXASTATIC_INDICES = {
+    'x': HEXASTATIC.X,
+    'y': HEXASTATIC.Y,
+    'z': HEXASTATIC.Z,
+    'roll': HEXASTATIC.ROLL,
+    'pitch': HEXASTATIC.PITCH,
+    'yaw': HEXASTATIC.YAW,
+    'length': HEXASTATIC.LENGTH,
+    'width': HEXASTATIC.WIDTH,
+    'height': HEXASTATIC.HEIGHT
 }
 
-_TRAFFICLIGHT_DISCRETE_INDICES = {
-    'state': TRAFFICLIGHT.STATE,
-    'type': TRAFFICLIGHT.TYPE
+# Index lookup and capability checks share these model definitions.
+_MODEL_INDICES = {
+    EGO_MODEL_ID: _EGO_INDICES,
+    EGORWS_MODEL_ID: _EGORWS_INDICES,
+    ISCACTR_MODEL_ID: _ISCACTR_INDICES,
+    HEXAMOTION_MODEL_ID: _HEXAMOTION_INDICES,
+    HEXASTATIC_MODEL_ID: _HEXASTATIC_INDICES,
 }
 
-# Model capabilities (which states are supported by each model)
-_MODEL_CAPABILITIES: Dict[int, Set[str]] = {
-    EGO_MODEL_ID: set(_EGO_INDICES.keys()),
-    EGORWS_MODEL_ID: set(_EGORWS_INDICES.keys()),
-    ISCACTR_MODEL_ID: set(_ISCACTR_INDICES.keys()),
-    HEXAMOTION_MODEL_ID: set(_HEXAMOTION_INDICES.keys()),
-    TRAFFICLIGHT_MODEL_ID: set(_TRAFFICLIGHT_INDICES.keys())
+_DISCRETE_MODEL_INDICES = {
+    EGO_MODEL_ID: _EGO_DISCRETE_INDICES,
+    EGORWS_MODEL_ID: _EGORWS_DISCRETE_INDICES,
+    ISCACTR_MODEL_ID: _ISCACTR_DISCRETE_INDICES,
+    HEXAMOTION_MODEL_ID: _HEXAMOTION_DISCRETE_INDICES,
+    HEXASTATIC_MODEL_ID: {},
 }
 
-# Discrete Model capabilities (which states are supported by each model)
-_DISCRETE_MODEL_CAPABILITIES: Dict[int, Set[str]] = {
-    EGO_MODEL_ID: set(_EGO_DISCRETE_INDICES.keys()),
-    EGORWS_MODEL_ID: set(_EGORWS_DISCRETE_INDICES.keys()),
-    ISCACTR_MODEL_ID: set(_ISCACTR_DISCRETE_INDICES.keys()),
-    HEXAMOTION_MODEL_ID: set(_HEXAMOTION_DISCRETE_INDICES.keys()),
-    TRAFFICLIGHT_MODEL_ID: set(_TRAFFICLIGHT_DISCRETE_INDICES.keys())
-}
+
+def _get_model_index(models, model_id: int, entry: str) -> int:
+    if model_id not in models:
+        raise UnknownStateEntryError(f"Unknown model ID: {model_id}")
+    if entry not in models[model_id]:
+        raise UnknownStateEntryError(f"Model with ID {model_id} does not support entry: {entry}")
+    return models[model_id][entry]
+
 
 def _get_index(model_id: int, entry: str) -> int:
-    """Get the vector index for a state entry in a given model.
-    
-    Args:
-        model_id: Model identifier
-        entry: Name of the state entry
-        
-    Returns:
-        int: Index into the state vector
-        
-    Raises:
-        UnknownStateEntryError: If the entry is not supported by the model
-    """
-    if model_id == EGO_MODEL_ID:
-        indices = _EGO_INDICES
-    elif model_id == EGORWS_MODEL_ID:
-        indices = _EGORWS_INDICES
-    elif model_id == ISCACTR_MODEL_ID:
-        indices = _ISCACTR_INDICES
-    elif model_id == HEXAMOTION_MODEL_ID:
-        indices = _HEXAMOTION_INDICES
-    elif model_id == TRAFFICLIGHT_MODEL_ID:
-        indices = _TRAFFICLIGHT_INDICES
-    else:
-        raise UnknownStateEntryError(f"Unknown model ID: {model_id}")
-        
-    if entry not in indices:
-        raise UnknownStateEntryError(f"Model with ID {model_id} does not support entry: {entry}")
-        
-    return indices[entry]
+    """Get a continuous state index, rejecting unsupported models or entries."""
+    return _get_model_index(_MODEL_INDICES, model_id, entry)
+
 
 def _get_discrete_index(model_id: int, entry: str) -> int:
-    """Get the vector index for a discrete state entry in a given model.
-    
-    Args:
-        model_id: Model identifier
-        entry: Name of the state entry
-        
-    Returns:
-        int: Index into the state vector
-        
-    Raises:
-        UnknownStateEntryError: If the entry is not supported by the model
-    """
-    if model_id == EGO_MODEL_ID:
-        indices = _EGO_DISCRETE_INDICES
-    elif model_id == EGORWS_MODEL_ID:
-        indices = _EGORWS_DISCRETE_INDICES
-    elif model_id == ISCACTR_MODEL_ID:
-        indices = _ISCACTR_DISCRETE_INDICES
-    elif model_id == HEXAMOTION_MODEL_ID:
-        indices = _HEXAMOTION_DISCRETE_INDICES
-    elif model_id == TRAFFICLIGHT_MODEL_ID:
-        indices = _TRAFFICLIGHT_DISCRETE_INDICES
-    else:
-        raise UnknownStateEntryError(f"Unknown model ID: {model_id}")
-        
-    if entry not in indices:
-        raise UnknownStateEntryError(f"Model with ID {model_id} does not support entry: {entry}")
-        
-    return indices[entry]
+    """Get a discrete state index, rejecting unsupported models or entries."""
+    return _get_model_index(_DISCRETE_MODEL_INDICES, model_id, entry)
+
 
 def index_x(model_id: int) -> int:
     """Get the vector-index that stores the x-position."""
@@ -298,114 +254,100 @@ def index_reverse_light(model_id: int) -> int:
     """Get the vector-index that stores the reverse light."""
     return _get_discrete_index(model_id, 'reverse_light')
 
-def index_state(model_id: int) -> int:
-    """Get the vector-index that stores a state entry."""
-    return _get_discrete_index(model_id, 'state')
 
-def index_type(model_id: int) -> int:
-    """Get the vector-index that stores a type entry."""
-    return _get_discrete_index(model_id, 'type')
 
 def has_x(model_id: int) -> bool:
     """Check if the model supports x-position."""
-    return 'x' in _MODEL_CAPABILITIES.get(model_id, set())
+    return 'x' in _MODEL_INDICES.get(model_id, {})
 
 def has_y(model_id: int) -> bool:
     """Check if the model supports y-position."""
-    return 'y' in _MODEL_CAPABILITIES.get(model_id, set())
+    return 'y' in _MODEL_INDICES.get(model_id, {})
 
 def has_z(model_id: int) -> bool:
     """Check if the model supports z-position."""
-    return 'z' in _MODEL_CAPABILITIES.get(model_id, set())
+    return 'z' in _MODEL_INDICES.get(model_id, {})
 
 def has_vel_lon(model_id: int) -> bool:
     """Check if the model supports longitudinal velocity."""
-    return 'vel_lon' in _MODEL_CAPABILITIES.get(model_id, set())
+    return 'vel_lon' in _MODEL_INDICES.get(model_id, {})
 
 def has_vel_lat(model_id: int) -> bool:
     """Check if the model supports lateral velocity."""
-    return 'vel_lat' in _MODEL_CAPABILITIES.get(model_id, set())
+    return 'vel_lat' in _MODEL_INDICES.get(model_id, {})
 
 def has_acc_lon(model_id: int) -> bool:
     """Check if the model supports longitudinal acceleration."""
-    return 'acc_lon' in _MODEL_CAPABILITIES.get(model_id, set())
+    return 'acc_lon' in _MODEL_INDICES.get(model_id, {})
 
 def has_acc_lat(model_id: int) -> bool:
     """Check if the model supports lateral acceleration."""
-    return 'acc_lat' in _MODEL_CAPABILITIES.get(model_id, set())
+    return 'acc_lat' in _MODEL_INDICES.get(model_id, {})
 
 def has_roll(model_id: int) -> bool:
     """Check if the model supports roll angle."""
-    return 'roll' in _MODEL_CAPABILITIES.get(model_id, set())
+    return 'roll' in _MODEL_INDICES.get(model_id, {})
 
 def has_roll_rate(model_id: int) -> bool:
     """Check if the model supports roll rate."""
-    return 'roll_rate' in _MODEL_CAPABILITIES.get(model_id, set())
+    return 'roll_rate' in _MODEL_INDICES.get(model_id, {})
 
 def has_pitch(model_id: int) -> bool:
     """Check if the model supports pitch angle."""
-    return 'pitch' in _MODEL_CAPABILITIES.get(model_id, set())
+    return 'pitch' in _MODEL_INDICES.get(model_id, {})
 
 def has_pitch_rate(model_id: int) -> bool:
     """Check if the model supports pitch rate."""
-    return 'pitch_rate' in _MODEL_CAPABILITIES.get(model_id, set())
+    return 'pitch_rate' in _MODEL_INDICES.get(model_id, {})
 
 def has_yaw(model_id: int) -> bool:
     """Check if the model supports yaw angle."""
-    return 'yaw' in _MODEL_CAPABILITIES.get(model_id, set())
+    return 'yaw' in _MODEL_INDICES.get(model_id, {})
 
 def has_yaw_rate(model_id: int) -> bool:
     """Check if the model supports yaw rate."""
-    return 'yaw_rate' in _MODEL_CAPABILITIES.get(model_id, set())
+    return 'yaw_rate' in _MODEL_INDICES.get(model_id, {})
 
 def has_steering_angle_ack(model_id: int) -> bool:
     """Check if the model supports Ackermann steering angle."""
-    return 'steering_angle_ack' in _MODEL_CAPABILITIES.get(model_id, set())
+    return 'steering_angle_ack' in _MODEL_INDICES.get(model_id, {})
 
 def has_steering_angle_rate_ack(model_id: int) -> bool:
     """Check if the model supports Ackermann steering angle rate."""
-    return 'steering_angle_rate_ack' in _MODEL_CAPABILITIES.get(model_id, set())
+    return 'steering_angle_rate_ack' in _MODEL_INDICES.get(model_id, {})
 
 def has_steering_angle_front(model_id: int) -> bool:
     """Check if the model supports front steering angle."""
-    return 'steering_angle_front' in _MODEL_CAPABILITIES.get(model_id, set())
+    return 'steering_angle_front' in _MODEL_INDICES.get(model_id, {})
 
 def has_steering_angle_rear(model_id: int) -> bool:
     """Check if the model supports rear steering angle."""
-    return 'steering_angle_rear' in _MODEL_CAPABILITIES.get(model_id, set())
+    return 'steering_angle_rear' in _MODEL_INDICES.get(model_id, {})
 
 def has_width(model_id: int) -> bool:
     """Check if the model supports width."""
-    return 'width' in _MODEL_CAPABILITIES.get(model_id, set())
+    return 'width' in _MODEL_INDICES.get(model_id, {})
 
 def has_length(model_id: int) -> bool:
     """Check if the model supports length."""
-    return 'length' in _MODEL_CAPABILITIES.get(model_id, set())
+    return 'length' in _MODEL_INDICES.get(model_id, {})
 
 def has_height(model_id: int) -> bool:
     """Check if the model supports height."""
-    return 'height' in _MODEL_CAPABILITIES.get(model_id, set())
+    return 'height' in _MODEL_INDICES.get(model_id, {})
 
 def has_standstill(model_id: int) -> bool:
     """Check if the model supports standstill."""
-    return 'standstill' in _DISCRETE_MODEL_CAPABILITIES.get(model_id, set())
+    return 'standstill' in _DISCRETE_MODEL_INDICES.get(model_id, {})
 
 def has_turn_indicator(model_id: int) -> bool:
     """Check if the model supports turn indicator."""
-    return 'turn_indicator' in _DISCRETE_MODEL_CAPABILITIES.get(model_id, set())
+    return 'turn_indicator' in _DISCRETE_MODEL_INDICES.get(model_id, {})
 
 def has_brake_light(model_id: int) -> bool:
     """Check if the model supports brake light."""
-    return 'brake_light' in _DISCRETE_MODEL_CAPABILITIES.get(model_id, set())
+    return 'brake_light' in _DISCRETE_MODEL_INDICES.get(model_id, {})
 
 def has_reverse_light(model_id: int) -> bool:
     """Check if the model supports reverse light."""
-    return 'reverse_light' in _DISCRETE_MODEL_CAPABILITIES.get(model_id, set())
-
-def has_state(model_id: int) -> bool:
-    """Check if the model supports state."""
-    return 'state' in _DISCRETE_MODEL_CAPABILITIES.get(model_id, set())
-
-def has_type(model_id: int) -> bool:
-    """Check if the model supports type."""
-    return 'type' in _DISCRETE_MODEL_CAPABILITIES.get(model_id, set())
+    return 'reverse_light' in _DISCRETE_MODEL_INDICES.get(model_id, {})

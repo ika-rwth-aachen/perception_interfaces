@@ -3,15 +3,29 @@ project(perception_msgs)
 
 find_package(ament_cmake REQUIRED)
 find_package(geometry_msgs REQUIRED)
+find_package(sensor_msgs REQUIRED)
 find_package(rosidl_default_generators REQUIRED)
 find_package(std_msgs REQUIRED)
+find_package(vision_msgs REQUIRED)
 
 ament_export_dependencies(
     geometry_msgs
+    sensor_msgs
     std_msgs
+    vision_msgs
 )
 
 set(msg_files
+    "msg/HEXASTATIC.msg"
+    "msg/DetectionQuality.msg"
+    "msg/ImageEvidence.msg"
+    "msg/Evidence.msg"
+    "msg/Detection2D.msg"
+    "msg/Detection2DList.msg"
+    "msg/Detection2DWithEvidence.msg"
+    "msg/Detection2DListWithEvidence.msg"
+    "msg/ObjectWithEvidence.msg"
+    "msg/ObjectListWithEvidence.msg"
     "msg/EgoData.msg"
     "msg/Object.msg"
     "msg/ObjectClassification.msg"
@@ -23,12 +37,13 @@ set(msg_files
     "msg/EGORWS.msg"
     "msg/ISCACTR.msg"
     "msg/HEXAMOTION.msg"
-    "msg/TRAFFICLIGHT.msg"
 )
+
+include(cmake/python_message_defaults.cmake)
 
 rosidl_generate_interfaces(${PROJECT_NAME}
     ${msg_files}
-    DEPENDENCIES geometry_msgs std_msgs
+    DEPENDENCIES geometry_msgs sensor_msgs std_msgs vision_msgs
 )
 
 ament_package()

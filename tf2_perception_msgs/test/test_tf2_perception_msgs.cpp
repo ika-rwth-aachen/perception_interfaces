@@ -20,6 +20,66 @@ using namespace perception_msgs::object_access;
 
 static const double EPS = 1e-12;
 
+TEST(tf2_perception_msgs, EvidenceKeepsAcquisitionWhileMetricObjectIsTransformed) {
+  ObjectListWithEvidence input, output;
+  input.header.frame_id = "base_link";
+  input.objects.emplace_back();
+  auto& entry = input.objects.front();
+  initializeState(entry.object, HEXAMOTION::MODEL_ID);
+  entry.object.state.header = input.header;
+  entry.object.existence_probability = 0.9;
+  entry.evidence.image.emplace_back();
+  entry.evidence.image.front().header.frame_id = "camera_optical";
+  entry.evidence.image.front().header.stamp.sec = 7;
+  gm::TransformStamped transform;
+  transform.header.frame_id = "map";
+  transform.header.stamp.sec = 8;
+  transform.transform.rotation.w = 1.0;
+  transform.transform.translation.x = 10.0;
+  tf2::doTransform(input, output, transform);
+  EXPECT_EQ(output.header.frame_id, "map");
+  EXPECT_DOUBLE_EQ(getX(output.objects.front().object), 10.0);
+  EXPECT_EQ(output.objects.front().evidence, entry.evidence);
+  EXPECT_DOUBLE_EQ(output.objects.front().object.existence_probability, 0.9);
+  EXPECT_DOUBLE_EQ(getX(entry.object), 0.0);
+  EXPECT_EQ(tf2::getFrameId(output.objects.front()), "map");
+  EXPECT_EQ(tf2::getTimestamp(output.objects.front()), tf2::getTimestamp(output));
+}
+
+TEST(tf2_perception_msgs, StationaryObjectsRotateWithOptionalCovariance) {
+  for (const bool with_covariance : {false, true}) {
+    ObjectWithEvidence input, output;
+    initializeState(input.object, HEXASTATIC::MODEL_ID);
+    setX(input.object, 1.0);
+    setY(input.object, 2.0);
+    setZ(input.object, 3.0);
+    setWidth(input.object, 0.6);
+    input.object.state.header.frame_id = "sensor";
+    if (with_covariance)
+      setContinuousStateCovarianceDiagonal(input.object, {1., 2., 3., 4., 5., 6., 7., 8., 9.});
+    input.evidence.point_cloud.emplace_back();
+    input.evidence.point_cloud.front().header.frame_id = "lidar";
+    gm::TransformStamped transform;
+    transform.header.frame_id = "map";
+    transform.transform.rotation.z = std::sin(M_PI / 4);
+    transform.transform.rotation.w = std::cos(M_PI / 4);
+    tf2::doTransform(input, output, transform);
+    EXPECT_NEAR(getX(output.object), -2., EPS);
+    EXPECT_NEAR(getY(output.object), 1., EPS);
+    EXPECT_NEAR(getZ(output.object), 3., EPS);
+    EXPECT_NEAR(getYaw(output.object), M_PI / 2, EPS);
+    EXPECT_DOUBLE_EQ(getWidth(output.object), 0.6);
+    EXPECT_EQ(output.evidence, input.evidence);
+    EXPECT_DOUBLE_EQ(getX(input.object), 1.0);
+    if (with_covariance) {
+      EXPECT_NEAR(getContinuousStateCovarianceAt(output.object, 0, 0), 2., EPS);
+      EXPECT_NEAR(getContinuousStateCovarianceAt(output.object, 1, 1), 1., EPS);
+    } else {
+      EXPECT_TRUE(output.object.state.continuous_state_covariance.empty());
+    }
+  }
+}
+
 
 TEST(tf2_perception_msgs, test_doTransform_Object_ISCACTR) {
 

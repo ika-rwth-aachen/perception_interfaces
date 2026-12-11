@@ -26,6 +26,9 @@
 #include <algorithm>
 
 #include <rviz_rendering/mesh_loader.hpp>
+#if !defined(ROS_DISTRO_humble) && !defined(ROS_DISTRO_jazzy)
+#include <resource_retriever/retriever.hpp>
+#endif
 #include "rviz_rendering/objects/shape.hpp"
 #include "rviz_rendering/logging.hpp"
 
@@ -356,8 +359,8 @@ void ObjectState::setObjectStateVizDefault(const perception_msgs::msg::ObjectSta
   #if defined(ROS_DISTRO_humble) || defined(ROS_DISTRO_jazzy)
     mesh = rviz_rendering::loadMeshFromResource(package);
   #else
-    resource_retriever::Retriever* retriever;
-    mesh = rviz_rendering::loadMeshFromResource(retriever, package);
+    resource_retriever::Retriever retriever;
+    mesh = rviz_rendering::loadMeshFromResource(&retriever, package);
   #endif  
 
     // Check if mesh was loaded successfully (nullptr if loading failed)
@@ -825,66 +828,9 @@ void ObjectState::setObjectPredictionProbabilityText(const double& probability,
 }
 
 void ObjectState::classToText(const perception_msgs::msg::ObjectClassification& classification, std::string& text) {
-  switch (classification.type) {
-    case perception_msgs::msg::ObjectClassification::UNCLASSIFIED:
-      text += "UNCLASSIFIED";
-      break;
-    case perception_msgs::msg::ObjectClassification::PEDESTRIAN:
-      text += "PEDESTRIAN";
-      break;
-    case perception_msgs::msg::ObjectClassification::BICYCLE:
-      text += "BICYCLE";
-      break;
-    case perception_msgs::msg::ObjectClassification::MOTORCYCLE:
-      text += "MOTORCYCLE";
-      break;
-    case perception_msgs::msg::ObjectClassification::CAR:
-      text += "CAR";
-      break;
-    case perception_msgs::msg::ObjectClassification::UTILITY:
-      text += "UTILITY";
-      break;
-    case perception_msgs::msg::ObjectClassification::VAN:
-      text += "VAN (DEPRECATED)";
-      break;
-    case perception_msgs::msg::ObjectClassification::BUS:
-      text += "BUS";
-      break;
-    case perception_msgs::msg::ObjectClassification::ANIMAL:
-      text += "ANIMAL";
-      break;
-    case perception_msgs::msg::ObjectClassification::ROAD_OBSTACLE:
-      text += "ROAD_OBSTACLE (DEPRECATED)";
-      break;
-    case perception_msgs::msg::ObjectClassification::TRAIN:
-      text += "TRAIN (DEPRECATED)";
-      break;
-    case perception_msgs::msg::ObjectClassification::TRAILER:
-      text += "TRAILER (DEPRECATED)";
-      break;
-    case perception_msgs::msg::ObjectClassification::VRU:
-      text += "VRU";
-      break;
-    case perception_msgs::msg::ObjectClassification::MICRO:
-      text += "MICRO";
-      break;
-    case perception_msgs::msg::ObjectClassification::CAR_UNION:
-      text += "CAR_UNION (DEPRECATED)";
-      break;
-    case perception_msgs::msg::ObjectClassification::TRUCK_UNION:
-      text += "TRUCK_UNION (DEPRECATED)";
-      break;
-    case perception_msgs::msg::ObjectClassification::BIKE_UNION:
-      text += "BIKE_UNION (DEPRECATED)";
-      break;
-    case perception_msgs::msg::ObjectClassification::UNKNOWN:
-      text += "UNKNOWN";
-      break;
-    default:
-      text += "TYPE NOT IMPLEMENTED";
-      break;
-  }
-  return;
+  const auto name = perception_msgs::object_access::className(classification.type);
+  text += name.empty() ? "TYPE NOT IMPLEMENTED" : name;
+  if (perception_msgs::object_access::isDeprecatedClass(classification.type)) text += " (DEPRECATED)";
 }
 
 void ObjectState::velocityToText(const perception_msgs::msg::ObjectState& state, std::string& text) {

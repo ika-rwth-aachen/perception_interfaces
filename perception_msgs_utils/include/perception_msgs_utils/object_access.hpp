@@ -27,7 +27,7 @@
 #include <perception_msgs/msg/egorws.hpp>
 #include <perception_msgs/msg/iscactr.hpp>
 #include <perception_msgs/msg/hexamotion.hpp>
-#include <perception_msgs/msg/trafficlight.hpp>
+#include <perception_msgs/msg/hexastatic.hpp>
 
 namespace perception_msgs {
     namespace gm = geometry_msgs::msg;
@@ -43,3 +43,5 @@ namespace perception_msgs {
 #include <perception_msgs_utils/state_index.hpp>
 #include <perception_msgs_utils/state_setters.hpp>
 #include <perception_msgs_utils/utils.hpp>
+#include <perception_msgs_utils/evidence_access.hpp>
+#include <perception_msgs_utils/class_taxonomy.hpp>

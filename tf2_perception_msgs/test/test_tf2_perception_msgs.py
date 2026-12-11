@@ -23,6 +23,106 @@ from tf_transformations import quaternion_from_euler
 
 EPS = 1e-12
 
+
+@pytest.mark.parametrize('with_covariance', [False, True])
+def test_stationary_objects_rotate_with_optional_covariance(with_covariance):
+    from perception_msgs.msg import HEXASTATIC, ObjectWithEvidence
+    from tf2_perception_msgs import do_transform_object_with_evidence
+    entry = ObjectWithEvidence()
+    initialize_state(entry.object, HEXASTATIC.MODEL_ID)
+    set_position_from_list(entry.object, [1.0, 2.0, 3.0])
+    set_width(entry.object, 0.6)
+    if with_covariance:
+        set_continuous_state_covariance_diagonal(entry.object, [float(i) for i in range(1, 10)])
+    original = copy.deepcopy(entry)
+    transform = TransformStamped()
+    transform.header.frame_id = 'map'
+    transform.transform.rotation.z = math.sin(math.pi / 4)
+    transform.transform.rotation.w = math.cos(math.pi / 4)
+    result = do_transform_object_with_evidence(entry, transform)
+    assert get_x(result.object) == pytest.approx(-2.0)
+    assert get_y(result.object) == pytest.approx(1.0)
+    assert get_z(result.object) == pytest.approx(3.0)
+    assert get_yaw(result.object) == pytest.approx(math.pi / 2)
+    assert get_width(result.object) == 0.6
+    assert entry == original
+    if with_covariance:
+        covariance = get_continuous_state_covariance_diagonal(result.object)
+        assert covariance[:3] == pytest.approx([2.0, 1.0, 3.0])
+    else:
+        assert not result.object.state.continuous_state_covariance
+
+
+def test_static_metric_state_preserves_image_evidence_and_classes():
+    from perception_msgs.msg import HEXASTATIC, Detection2DWithEvidence, ImageEvidence
+    from vision_msgs.msg import ObjectHypothesisWithPose
+    from perception_msgs_utils import localize_detection
+    from tf2_perception_msgs import do_transform_object_with_evidence
+
+    detection = Detection2DWithEvidence()
+    detection.detection.detection.header.frame_id = 'camera'
+    detection.detection.detection.header.stamp.sec = 7
+    detection.detection.detection.id = 'camera/sign-7'
+    detection.detection.detection.bbox.size_x = detection.detection.detection.bbox.size_y = 10.0
+    hypothesis = ObjectHypothesisWithPose()
+    hypothesis.hypothesis.class_id = 'TRAFFIC_SIGN_STOP'
+    hypothesis.hypothesis.score = 0.7
+    detection.detection.detection.results = [hypothesis]
+    detection.detection.existence_probability = 0.9
+    image = ImageEvidence(header=copy.deepcopy(detection.detection.detection.header), image_width=10, image_height=10)
+    image.roi.width = image.roi.height = 10
+    image.crop.header = copy.deepcopy(image.header)
+    image.crop.width = image.crop.height = 1
+    image.crop.encoding, image.crop.step, image.crop.data = 'rgb8', 3, bytes([1, 2, 3])
+    detection.evidence.image = [image]
+    obj = Object(id=42)
+    initialize_state(obj, HEXASTATIC.MODEL_ID)
+    obj.state.header.frame_id = 'base_link'
+    obj.state.header.stamp.sec = 9
+    result = localize_detection(detection, obj)
+    original = copy.deepcopy(result)
+    transform = TransformStamped()
+    transform.header.frame_id = 'map'
+    transform.header.stamp.sec = 10
+    transform.transform.rotation.w = 1.0
+    transform.transform.translation.x = 5.0
+    transformed = do_transform_object_with_evidence(result, transform)
+    assert get_x(transformed.object) == pytest.approx(5.0)
+    assert transformed.evidence == original.evidence
+    assert transformed.object.state.classifications == original.object.state.classifications
+    assert result == original
+
+
+def test_evidence_keeps_acquisition_while_metric_object_is_transformed():
+    from perception_msgs.msg import ObjectListWithEvidence, ObjectWithEvidence, ImageEvidence
+    from tf2_perception_msgs import do_transform_object_list_with_evidence
+
+    entry = ObjectWithEvidence()
+    initialize_state(entry.object, HEXAMOTION.MODEL_ID)
+    entry.object.state.header.frame_id = 'base_link'
+    entry.object.existence_probability = 0.9
+    image = ImageEvidence()
+    image.header.frame_id = 'camera_optical'
+    image.header.stamp.sec = 7
+    image.image_width = image.image_height = 1
+    image.roi.width = image.roi.height = 1
+    entry.evidence.image = [image]
+    objects = ObjectListWithEvidence(objects=[entry])
+    objects.header.frame_id = 'base_link'
+    original = copy.deepcopy(objects)
+    transform = TransformStamped()
+    transform.header.frame_id = 'map'
+    transform.header.stamp.sec = 8
+    transform.transform.rotation.w = 1.0
+    transform.transform.translation.x = 10.0
+    output = do_transform_object_list_with_evidence(objects, transform)
+    assert output.header.frame_id == 'map'
+    assert get_x(output.objects[0].object) == pytest.approx(10.0)
+    assert output.objects[0].evidence == entry.evidence
+    assert output.objects[0].object.existence_probability == pytest.approx(0.9)
+    assert objects == original
+
+
 def test_doTransform_Object_ISCACTR():
     obj = Object()
     obj_tf = Object()
